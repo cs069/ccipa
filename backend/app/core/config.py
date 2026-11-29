@@ -54,6 +54,12 @@ class Settings(BaseSettings):
     api_rate_limit_per_minute: int = Field(default=300, ge=1)
     max_request_body_bytes: int = Field(default=10 * 1024 * 1024, ge=1024)
 
+    # --- Storage -------------------------------------------------------------
+    # "local" stores files under LOCAL_STORAGE_ROOT; "s3" is added in Phase 6.
+    storage_backend: Literal["local"] = "local"
+    local_storage_root: str = "./storage"
+    max_evidence_upload_bytes: int = Field(default=10 * 1024 * 1024, ge=1024)
+
     # --- Publishing safety --------------------------------------------------
     # Global kill-switch: when False no job may be published publicly, whatever
     # the per-account configuration says. Uploads are forced to private.

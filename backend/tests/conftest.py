@@ -65,6 +65,15 @@ def _clean_tables() -> Iterator[None]:
     rate_limit.reset()
 
 
+@pytest.fixture(autouse=True)
+def _storage(tmp_path) -> Iterator[None]:
+    from app.services.storage import LocalStorage, set_storage
+
+    set_storage(LocalStorage(str(tmp_path / "storage")))
+    yield
+    set_storage(None)
+
+
 @pytest.fixture
 def db() -> Iterator[Session]:
     session = get_sessionmaker()()
@@ -111,3 +120,51 @@ def admin(db: Session):
 @pytest.fixture
 def admin_headers(client: TestClient, admin) -> dict[str, str]:
     return auth_header(login(client, "admin@example.com"))
+
+
+@pytest.fixture
+def editor_headers(client: TestClient, db: Session) -> dict[str, str]:
+    make_user(db, "editor@example.com", UserRole.EDITOR)
+    return auth_header(login(client, "editor@example.com"))
+
+
+@pytest.fixture
+def rights_headers(client: TestClient, db: Session) -> dict[str, str]:
+    make_user(db, "rights@example.com", UserRole.RIGHTS_MANAGER)
+    return auth_header(login(client, "rights@example.com"))
+
+
+@pytest.fixture
+def viewer_headers(client: TestClient, db: Session) -> dict[str, str]:
+    make_user(db, "viewer@example.com", UserRole.VIEWER)
+    return auth_header(login(client, "viewer@example.com"))
+
+
+def create_creator(client: TestClient, headers: dict[str, str], **overrides) -> dict:
+    body = {
+        "name": "Science Lab",
+        "name_zh": "科学实验室",
+        "home_platform": "bilibili",
+        "platform_handle": "sciencelab",
+        "contact_email": "rights@sciencelab.example.cn",
+        "country_code": "CN",
+        **overrides,
+    }
+    resp = client.post("/api/v1/creators", json=body, headers=headers)
+    assert resp.status_code == 201, resp.text
+    return resp.json()
+
+
+def create_source(
+    client: TestClient, headers: dict[str, str], creator_id: int | None, **overrides
+) -> dict:
+    body = {
+        "creator_id": creator_id,
+        "name": "Science Lab RSS",
+        "source_type": "rss",
+        "url": "https://feeds.sciencelab.example.cn/videos.xml",
+        **overrides,
+    }
+    resp = client.post("/api/v1/sources", json=body, headers=headers)
+    assert resp.status_code == 201, resp.text
+    return resp.json()

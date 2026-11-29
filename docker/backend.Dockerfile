@@ -18,7 +18,7 @@ COPY backend/requirements.txt ./requirements.txt
 RUN pip install -r requirements.txt
 
 COPY backend/ ./
-RUN chown -R ccipa:ccipa /app
+RUN mkdir -p /app/storage && chown -R ccipa:ccipa /app
 USER ccipa
 
 EXPOSE 8000

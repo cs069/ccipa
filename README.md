@@ -5,8 +5,8 @@ produces original English adaptations (script, narration, subtitles, thumbnails,
 renders) and publishes them to a YouTube channel and a Facebook Page through official APIs.
 Rights compliance, factual accuracy and security take priority over the daily volume target.
 
-> **Status: Phase 1 of 10 complete.** Project structure, full database schema, FastAPI app,
-> authentication and roles are working and tested. See
+> **Status: Phase 2 of 10 complete.** Database schema, FastAPI app, authentication and roles,
+> plus creator, source, licence and manual video management are working and tested. See
 > [`docs/DEVELOPMENT_CHECKLIST.md`](docs/DEVELOPMENT_CHECKLIST.md) for what's next, and
 > [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the design.
 
@@ -78,8 +78,11 @@ commented list. The important ones now:
 | `LOGIN_RATE_LIMIT_PER_MINUTE` / `API_RATE_LIMIT_PER_MINUTE` | per-IP limits |
 | `ALLOW_PUBLIC_PUBLISHING` | global kill-switch; while `false`, uploads are forced private |
 | `DAILY_SOURCE_SELECTION_LIMIT` | hard cap on daily selections (0–5) |
+| `LOCAL_STORAGE_ROOT` | where licence evidence and media are stored (local backend) |
+| `MAX_EVIDENCE_UPLOAD_BYTES` | maximum licence-evidence file size |
+| `CCIPA_SOURCE_*` | credentials for creator/partner APIs, referenced by name in a source's `credentials_env_var` |
 
-## API (Phase 1)
+## API
 
 | Method | Path | Who |
 |---|---|---|
@@ -91,6 +94,19 @@ commented list. The important ones now:
 | POST | `/api/v1/auth/change-password` | any user |
 | GET/POST | `/api/v1/users` | admin |
 | GET/PATCH | `/api/v1/users/{id}` | admin |
+| GET | `/api/v1/creators`, `/creators/{id}` | any user |
+| POST/PATCH | `/api/v1/creators`, `/creators/{id}` | editor, rights manager |
+| GET | `/api/v1/sources`, `/sources/{id}` | any user |
+| POST/PATCH | `/api/v1/sources`, `/sources/{id}` | editor |
+| GET | `/api/v1/source-videos`, `/source-videos/{id}` | any user |
+| POST | `/api/v1/source-videos` (manual registration) | editor |
+| GET | `/api/v1/licences`, `/licences/{id}` | any user |
+| POST/PATCH | `/api/v1/licences`, `/licences/{id}` | rights manager |
+| POST/GET | `/api/v1/licences/{id}/evidence` | rights manager |
+| POST | `/api/v1/licences/{id}/verify` · `/block` · `/reopen` · `/revoke` | rights manager |
+
+Admins can do everything. Licence status can only change through the action endpoints; new
+licences always start `PENDING`.
 
 Roles: `admin`, `rights_manager`, `editor`, `viewer`.
 
