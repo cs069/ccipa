@@ -6,11 +6,12 @@ application refuses to start in production with insecure defaults.
 
 from __future__ import annotations
 
+import json
 from functools import lru_cache
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 _INSECURE_SECRET = "change-me-insecure-development-secret-key-0000"  # noqa: S105 (sentinel)
 
@@ -48,8 +49,12 @@ class Settings(BaseSettings):
     token_encryption_keys: str = ""
 
     # --- HTTP ---------------------------------------------------------------
-    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
-    trusted_hosts: list[str] = Field(default_factory=lambda: ["*"])
+    # Accept either "a,b" or '["a","b"]' in the environment (NoDecode lets the
+    # validator below parse it instead of pydantic-settings forcing JSON).
+    cors_origins: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["http://localhost:5173"]
+    )
+    trusted_hosts: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["*"])
     login_rate_limit_per_minute: int = Field(default=10, ge=1)
     api_rate_limit_per_minute: int = Field(default=300, ge=1)
     max_request_body_bytes: int = Field(default=10 * 1024 * 1024, ge=1024)
@@ -69,8 +74,14 @@ class Settings(BaseSettings):
     @field_validator("cors_origins", "trusted_hosts", mode="before")
     @classmethod
     def _split_csv(cls, v: object) -> object:
-        if isinstance(v, str) and not v.strip().startswith("["):
-            return [item.strip() for item in v.split(",") if item.strip()]
+        if isinstance(v, str):
+            text = v.strip()
+            if text.startswith("["):
+                try:
+                    return json.loads(text)
+                except json.JSONDecodeError as exc:
+                    raise ValueError("must be a JSON list or a comma-separated string") from exc
+            return [item.strip() for item in text.split(",") if item.strip()]
         return v
 
     @model_validator(mode="after")

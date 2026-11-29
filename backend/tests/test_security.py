@@ -85,3 +85,27 @@ def test_encryption_round_trip_and_tamper_detection() -> None:
     assert decrypt_str(token) == "secret-value"
     with pytest.raises(DecryptionError):
         decrypt_str(token[:-4] + "AAAA")
+
+
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        ("http://localhost:5173", ["http://localhost:5173"]),
+        ("http://a.example, https://b.example", ["http://a.example", "https://b.example"]),
+        ('["http://a.example","https://b.example"]', ["http://a.example", "https://b.example"]),
+    ],
+)
+def test_list_settings_parse_from_environment(monkeypatch, raw, expected) -> None:
+    monkeypatch.setenv("CORS_ORIGINS", raw)
+    monkeypatch.setenv("TRUSTED_HOSTS", raw)
+    s = Settings(_env_file=None)
+    assert s.cors_origins == expected and s.trusted_hosts == expected
+
+
+def test_example_env_file_loads(tmp_path) -> None:
+    """The shipped .env.example must parse (regression: CORS_ORIGINS broke start-up)."""
+    import pathlib
+
+    example = pathlib.Path(__file__).resolve().parents[2] / ".env.example"
+    s = Settings(_env_file=str(example))
+    assert s.cors_origins == ["http://localhost:5173"] and s.trusted_hosts == ["*"]

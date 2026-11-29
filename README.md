@@ -23,17 +23,19 @@ storage/        local media scratch space (git-ignored)
 
 ## Quick start (local, without Docker)
 
-Requirements: Python 3.12, PostgreSQL 16.
+Requirements: Python 3.12 or 3.13, PostgreSQL 16.
 
 ```bash
 cd backend
-python3.12 -m venv .venv && . .venv/bin/activate
-pip install -r requirements-dev.txt
+python3 -m venv .venv
+source .venv/bin/activate          # Windows Git Bash: source .venv/Scripts/activate
+                                   # Windows PowerShell: .venv\Scripts\Activate.ps1
+python -m pip install -r requirements-dev.txt
 
 cp ../.env.example .env          # then edit: DATABASE_URL, SECRET_KEY, TOKEN_ENCRYPTION_KEYS
 alembic upgrade head
 python -m app.cli create-admin --email you@example.com --name "Your Name"
-uvicorn app.main:app --reload
+python -m uvicorn app.main:app --reload
 ```
 
 Open http://localhost:8000/docs for the interactive API.
