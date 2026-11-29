@@ -7,7 +7,6 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
-    DateTime,
     Float,
     ForeignKey,
     Index,
@@ -17,11 +16,11 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, IdMixin, TimestampMixin
 from app.models.enums import ContentCategory, SourceType, SourceVideoStatus, db_enum
+from app.models.types import JSONType, TZDateTime
 
 if TYPE_CHECKING:
     from app.models.rights import Licence
@@ -72,14 +71,14 @@ class Source(IdMixin, TimestampMixin, Base):
     )
     url: Mapped[str] = mapped_column(String(2048), nullable=False)
     # Connector-specific settings (no secrets: credentials are referenced by env var name).
-    config: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    config: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False, default=dict)
     default_category: Mapped[ContentCategory | None] = mapped_column(
         db_enum(ContentCategory, "content_category")
     )
     reliability_score: Mapped[float] = mapped_column(Float, nullable=False, default=0.5)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     scan_interval_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=1440)
-    last_scanned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_scanned_at: Mapped[datetime | None] = mapped_column(TZDateTime())
     last_scan_status: Mapped[str | None] = mapped_column(String(32))
     last_scan_error: Mapped[str | None] = mapped_column(Text)
     consecutive_failures: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -114,9 +113,9 @@ class SourceVideo(IdMixin, TimestampMixin, Base):
     description_en: Mapped[str | None] = mapped_column(Text)
     language: Mapped[str] = mapped_column(String(16), nullable=False, default="zh")
     duration_seconds: Mapped[int | None] = mapped_column(Integer)
-    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    published_at: Mapped[datetime | None] = mapped_column(TZDateTime())
     discovered_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
+        TZDateTime(), server_default=func.now(), nullable=False
     )
     thumbnail_url: Mapped[str | None] = mapped_column(String(2048))
     # Normalised-metadata hash for cross-source duplicate detection.
@@ -138,8 +137,8 @@ class SourceVideo(IdMixin, TimestampMixin, Base):
         default=SourceVideoStatus.DISCOVERED,
     )
     status_reason: Mapped[str | None] = mapped_column(Text)
-    selected_for_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    raw_metadata: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    selected_for_date: Mapped[datetime | None] = mapped_column(TZDateTime())
+    raw_metadata: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False, default=dict)
 
     source: Mapped[Source] = relationship(back_populates="videos")
     duplicate_of: Mapped[SourceVideo | None] = relationship(remote_side="SourceVideo.id")

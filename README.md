@@ -21,7 +21,24 @@ docs/           architecture and development checklist
 storage/        local media scratch space (git-ignored)
 ```
 
-## Quick start (local, without Docker)
+## Easiest: one-click local run (Windows, macOS, Linux)
+
+You need only Python 3.12 or newer ([python.org](https://www.python.org/downloads/); on
+Windows tick **"Add python.exe to PATH"**).
+
+* **Windows:** double-click `run-local.bat` in the `ccipa` folder.
+* **macOS / Linux:** `python3 run_local.py`
+
+The first run installs everything into `backend/.venv` and writes `backend/.env` with fresh
+secret keys. It asks where to keep data: **quick trial** (a local SQLite file, nothing to
+install) or **PostgreSQL**. It then creates the tables, asks you for the first admin
+account, starts the API and opens http://localhost:8000/docs. Later runs skip what is done.
+
+Quick-trial (SQLite) mode is for trying CCIPA on your own computer only. The application
+refuses to start with SQLite when `ENVIRONMENT=production`, and the automated tests run on
+PostgreSQL.
+
+## Quick start (local, manual, without Docker)
 
 Requirements: Python 3.12 or 3.13, PostgreSQL 16.
 

@@ -8,8 +8,9 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import Any
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -23,15 +24,32 @@ def get_engine() -> Engine:
     global _engine, _SessionLocal
     if _engine is None:
         settings = get_settings()
-        _engine = create_engine(
-            settings.database_url,
-            pool_pre_ping=True,
-            pool_size=settings.database_pool_size,
-            max_overflow=settings.database_max_overflow,
-            future=True,
-        )
+        if is_sqlite(settings.database_url):
+            # Local trial mode only (see Settings._production_guards).
+            _engine = create_engine(
+                settings.database_url, connect_args={"check_same_thread": False}
+            )
+            event.listen(_engine, "connect", _sqlite_pragmas)
+        else:
+            _engine = create_engine(
+                settings.database_url,
+                pool_pre_ping=True,
+                pool_size=settings.database_pool_size,
+                max_overflow=settings.database_max_overflow,
+            )
         _SessionLocal = sessionmaker(bind=_engine, autoflush=False, expire_on_commit=False)
     return _engine
+
+
+def is_sqlite(url: str) -> bool:
+    return url.startswith("sqlite")
+
+
+def _sqlite_pragmas(dbapi_conn: Any, _record: Any) -> None:
+    cur = dbapi_conn.cursor()
+    cur.execute("PRAGMA foreign_keys=ON")  # SQLite ignores FKs unless enabled
+    cur.execute("PRAGMA journal_mode=WAL")
+    cur.close()
 
 
 def get_sessionmaker() -> sessionmaker[Session]:

@@ -93,6 +93,8 @@ class Settings(BaseSettings):
                 raise ValueError("TOKEN_ENCRYPTION_KEYS must be set in production")
             if self.debug:
                 raise ValueError("DEBUG must be false in production")
+            if self.database_url.startswith("sqlite"):
+                raise ValueError("SQLite is for local trials only; use PostgreSQL in production")
             if "*" in self.trusted_hosts:
                 raise ValueError("TRUSTED_HOSTS must list explicit hostnames in production")
         return self
