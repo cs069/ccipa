@@ -1,0 +1,110 @@
+"""HTTP middleware: request ids, security headers, body-size limit, API rate limit."""
+
+from __future__ import annotations
+
+import logging
+import time
+import uuid
+
+from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response
+from starlette.types import ASGIApp
+
+from app.core import rate_limit
+from app.core.config import get_settings
+from app.core.logging import request_id_ctx
+
+log = logging.getLogger("ccipa.http")
+
+
+class RequestContextMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        incoming = request.headers.get("x-request-id", "")
+        rid = (
+            incoming
+            if incoming and len(incoming) <= 64 and incoming.isascii()
+            else uuid.uuid4().hex
+        )
+        token = request_id_ctx.set(rid)
+        start = time.perf_counter()
+        try:
+            response = await call_next(request)
+        finally:
+            request_id_ctx.reset(token)
+        response.headers["X-Request-ID"] = rid
+        log.info(
+            "request",
+            extra={
+                "extra_fields": {
+                    "method": request.method,
+                    "path": request.url.path,
+                    "status": response.status_code,
+                    "ms": round((time.perf_counter() - start) * 1000, 1),
+                    "request_id": rid,
+                }
+            },
+        )
+        return response
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        response = await call_next(request)
+        h = response.headers
+        h.setdefault("X-Content-Type-Options", "nosniff")
+        h.setdefault("X-Frame-Options", "DENY")
+        h.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        h.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        if not request.url.path.startswith(("/docs", "/redoc")):
+            h.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+        if get_settings().is_production:
+            h.setdefault("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
+        return response
+
+
+class BodySizeLimitMiddleware(BaseHTTPMiddleware):
+    def __init__(self, app: ASGIApp, max_bytes: int) -> None:
+        super().__init__(app)
+        self.max_bytes = max_bytes
+
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        length = request.headers.get("content-length")
+        if length is not None:
+            try:
+                too_big = int(length) > self.max_bytes
+            except ValueError:
+                return _error(400, "bad_request", "Invalid Content-Length header")
+            if too_big:
+                return _error(413, "payload_too_large", "Request body too large")
+        return await call_next(request)
+
+
+class ApiRateLimitMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        if request.url.path.startswith("/health"):
+            return await call_next(request)
+        limit = get_settings().api_rate_limit_per_minute
+        ip = client_ip(request)
+        result = rate_limit.hit(f"api:{ip}", limit, 60)
+        if not result.allowed:
+            resp = _error(429, "rate_limited", "Too many requests")
+            resp.headers["Retry-After"] = str(result.reset_in or 1)
+            return resp
+        response = await call_next(request)
+        response.headers["X-RateLimit-Remaining"] = str(result.remaining)
+        return response
+
+
+def client_ip(request: Request) -> str:
+    # Uvicorn is run with --proxy-headers behind Nginx, so request.client is the real client.
+    return request.client.host if request.client else "unknown"
+
+
+def _error(status_code: int, code: str, message: str) -> JSONResponse:
+    body = {"error": {"code": code, "message": message}}
+    rid = request_id_ctx.get()
+    if rid:
+        body["error"]["request_id"] = rid
+    return JSONResponse(body, status_code=status_code)

@@ -1,0 +1,90 @@
+"""Application configuration loaded from environment variables.
+
+All secrets come from the environment (or a .env file in development). The
+application refuses to start in production with insecure defaults.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_INSECURE_SECRET = "change-me-insecure-development-secret-key-0000"  # noqa: S105 (sentinel)
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", case_sensitive=False
+    )
+
+    # --- General -----------------------------------------------------------
+    app_name: str = "CCIPA"
+    environment: Literal["development", "test", "staging", "production"] = "development"
+    debug: bool = False
+    api_v1_prefix: str = "/api/v1"
+    timezone: str = "Asia/Kolkata"
+    log_level: str = "INFO"
+
+    # --- Database / cache --------------------------------------------------
+    database_url: str = "postgresql+psycopg://ccipa:ccipa@localhost:5432/ccipa"
+    database_pool_size: int = 10
+    database_max_overflow: int = 20
+    redis_url: str | None = None
+
+    # --- Auth ---------------------------------------------------------------
+    secret_key: str = Field(default=_INSECURE_SECRET, min_length=32)
+    jwt_algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"
+    access_token_expire_minutes: int = Field(default=15, ge=1, le=240)
+    refresh_token_expire_days: int = Field(default=7, ge=1, le=90)
+    password_min_length: int = Field(default=12, ge=8)
+    max_failed_logins: int = Field(default=5, ge=1)
+    lockout_minutes: int = Field(default=15, ge=1)
+
+    # Fernet key (urlsafe base64, 32 bytes) used to encrypt OAuth tokens at rest.
+    # Comma-separated list allowed for key rotation: first key encrypts, all decrypt.
+    token_encryption_keys: str = ""
+
+    # --- HTTP ---------------------------------------------------------------
+    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
+    trusted_hosts: list[str] = Field(default_factory=lambda: ["*"])
+    login_rate_limit_per_minute: int = Field(default=10, ge=1)
+    api_rate_limit_per_minute: int = Field(default=300, ge=1)
+    max_request_body_bytes: int = Field(default=10 * 1024 * 1024, ge=1024)
+
+    # --- Publishing safety --------------------------------------------------
+    # Global kill-switch: when False no job may be published publicly, whatever
+    # the per-account configuration says. Uploads are forced to private.
+    allow_public_publishing: bool = False
+    daily_source_selection_limit: int = Field(default=5, ge=0, le=5)
+
+    @field_validator("cors_origins", "trusted_hosts", mode="before")
+    @classmethod
+    def _split_csv(cls, v: object) -> object:
+        if isinstance(v, str) and not v.strip().startswith("["):
+            return [item.strip() for item in v.split(",") if item.strip()]
+        return v
+
+    @model_validator(mode="after")
+    def _production_guards(self) -> Settings:
+        if self.environment == "production":
+            if self.secret_key == _INSECURE_SECRET:
+                raise ValueError("SECRET_KEY must be set to a strong random value in production")
+            if not self.token_encryption_keys:
+                raise ValueError("TOKEN_ENCRYPTION_KEYS must be set in production")
+            if self.debug:
+                raise ValueError("DEBUG must be false in production")
+            if "*" in self.trusted_hosts:
+                raise ValueError("TRUSTED_HOSTS must list explicit hostnames in production")
+        return self
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

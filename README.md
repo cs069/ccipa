@@ -1,0 +1,106 @@
+# CCIPA – China Content Intelligence & Publishing Automation
+
+CCIPA discovers educational videos from **licensed** Chinese creators and permitted feeds,
+produces original English adaptations (script, narration, subtitles, thumbnails, 9:16 and 16:9
+renders) and publishes them to a YouTube channel and a Facebook Page through official APIs.
+Rights compliance, factual accuracy and security take priority over the daily volume target.
+
+> **Status: Phase 1 of 10 complete.** Project structure, full database schema, FastAPI app,
+> authentication and roles are working and tested. See
+> [`docs/DEVELOPMENT_CHECKLIST.md`](docs/DEVELOPMENT_CHECKLIST.md) for what's next, and
+> [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the design.
+
+## Repository layout
+
+```
+backend/        FastAPI app (app/), Alembic migrations, tests
+frontend/       React + TypeScript + Tailwind dashboard (Phase 8)
+docker/         Dockerfiles
+scripts/        operational scripts (DB backup)
+docs/           architecture and development checklist
+storage/        local media scratch space (git-ignored)
+```
+
+## Quick start (local, without Docker)
+
+Requirements: Python 3.12, PostgreSQL 16.
+
+```bash
+cd backend
+python3.12 -m venv .venv && . .venv/bin/activate
+pip install -r requirements-dev.txt
+
+cp ../.env.example .env          # then edit: DATABASE_URL, SECRET_KEY, TOKEN_ENCRYPTION_KEYS
+alembic upgrade head
+python -m app.cli create-admin --email you@example.com --name "Your Name"
+uvicorn app.main:app --reload
+```
+
+Open http://localhost:8000/docs for the interactive API.
+
+## Quick start (Docker Compose)
+
+```bash
+cp .env.example .env             # set POSTGRES_PASSWORD, REDIS_PASSWORD, SECRET_KEY, TOKEN_ENCRYPTION_KEYS
+docker compose up -d --build     # migrations run automatically on api start
+docker compose exec api python -m app.cli create-admin --email you@example.com --name "You"
+curl http://127.0.0.1:8000/health/ready
+```
+
+The API binds to `127.0.0.1:8000` only; Nginx with HTTPS is added in Phase 10.
+
+## Running tests
+
+Tests use a real PostgreSQL database (they build it from the Alembic migrations) and never
+call external services.
+
+```bash
+createdb ccipa_test
+export TEST_DATABASE_URL=postgresql+psycopg://USER:PASS@localhost:5432/ccipa_test
+cd backend && pytest
+ruff check app tests migrations && ruff format --check app tests
+```
+
+## Environment variables
+
+All configuration is environment-based; see [`.env.example`](.env.example) for the full,
+commented list. The important ones now:
+
+| Variable | Purpose |
+|---|---|
+| `ENVIRONMENT` | `production` enforces a real `SECRET_KEY`, encryption keys, `DEBUG=false` and explicit `TRUSTED_HOSTS`, and disables `/docs` |
+| `DATABASE_URL` | SQLAlchemy URL (`postgresql+psycopg://…`) |
+| `REDIS_URL` | rate limiting across workers (required in production); Celery broker later |
+| `SECRET_KEY` | JWT signing key (≥ 32 chars) |
+| `TOKEN_ENCRYPTION_KEYS` | Fernet key(s) encrypting OAuth tokens at rest; comma-separate for rotation |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` / `REFRESH_TOKEN_EXPIRE_DAYS` | token lifetimes |
+| `MAX_FAILED_LOGINS` / `LOCKOUT_MINUTES` | account lockout policy |
+| `LOGIN_RATE_LIMIT_PER_MINUTE` / `API_RATE_LIMIT_PER_MINUTE` | per-IP limits |
+| `ALLOW_PUBLIC_PUBLISHING` | global kill-switch; while `false`, uploads are forced private |
+| `DAILY_SOURCE_SELECTION_LIMIT` | hard cap on daily selections (0–5) |
+
+## API (Phase 1)
+
+| Method | Path | Who |
+|---|---|---|
+| GET | `/health`, `/health/ready` | public |
+| POST | `/api/v1/auth/login` (form: `username`=email, `password`) | public, rate limited |
+| POST | `/api/v1/auth/refresh` | refresh token |
+| POST | `/api/v1/auth/logout` | any user (revokes all their tokens) |
+| GET | `/api/v1/auth/me` | any user |
+| POST | `/api/v1/auth/change-password` | any user |
+| GET/POST | `/api/v1/users` | admin |
+| GET/PATCH | `/api/v1/users/{id}` | admin |
+
+Roles: `admin`, `rights_manager`, `editor`, `viewer`.
+
+## Compliance principles
+
+* Content is only used under a recorded licence that explicitly grants the intended use.
+  Anything missing or ambiguous is blocked automatically.
+* Discovery uses RSS, authorised APIs and manual registration only — no bypassing logins,
+  CAPTCHAs, DRM or platform restrictions.
+* Publishing uses the YouTube Data API v3 and Meta Graph API with OAuth; uploads default to
+  private until you enable public publishing.
+* Integrations are reported as working only after testing against the real API with your
+  credentials.

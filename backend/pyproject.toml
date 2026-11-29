@@ -1,0 +1,48 @@
+[project]
+name = "ccipa-backend"
+version = "0.1.0"
+description = "CCIPA – China Content Intelligence & Publishing Automation (backend)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi>=0.115,<1.0",
+  "uvicorn[standard]>=0.30",
+  "sqlalchemy>=2.0.30,<2.1",
+  "alembic>=1.13",
+  "pydantic>=2.7,<3",
+  "pydantic-settings>=2.3",
+  "psycopg[binary]>=3.1",
+  "pyjwt>=2.8",
+  "argon2-cffi>=23.1",
+  "cryptography>=42",
+  "email-validator>=2.1",
+  "python-multipart>=0.0.9",
+  "redis>=5.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.5"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore:Using `httpx`:DeprecationWarning"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["E501", "UP046"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+"migrations/**" = ["E501"]
+"app/api/v1/auth.py" = ["S106"]  # token_type="access" is not a password
