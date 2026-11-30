@@ -37,7 +37,13 @@ Windows tick **"Add python.exe to PATH"**).
 The first run installs everything into `backend/.venv` and writes `backend/.env` with fresh
 secret keys. It asks where to keep data: **quick trial** (a local SQLite file, nothing to
 install) or **PostgreSQL**. It then creates the tables, asks you for the first admin
-account, starts the API and opens http://localhost:8000/docs. Later runs skip what is done.
+account, offers to load **demo data** (one made-up video taken through every stage), starts
+CCIPA and opens the dashboard at http://localhost:8000/app/. Later runs skip what is done.
+
+The local `.env` uses `AI_PROVIDER=demo` and `PUBLISHING_MODE=sandbox`: offline stand-ins
+for OpenAI and the YouTube / Facebook APIs, so a trial never calls an external service or
+uploads anything. Demo output is labelled DEMO and can never be published for real. To load
+the demo data later: `python -m app.cli demo-seed` (from `backend/`, with the venv's Python).
 
 Quick-trial (SQLite) mode is for trying CCIPA on your own computer only. The application
 refuses to start with SQLite when `ENVIRONMENT=production`, and the automated tests run on
