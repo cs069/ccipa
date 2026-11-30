@@ -113,3 +113,21 @@ def test_sqlite_rejected_in_production() -> None:
             trusted_hosts=["api.example.com"],
             database_url="sqlite:///./x.db",
         )
+
+
+def test_sqlite_trial_database_gets_new_columns(tmp_path) -> None:
+    """A Phase 2 trial database (no http_etag columns) is upgraded in place."""
+    from sqlalchemy import inspect, text
+
+    from app.devsetup import sqlite_sync_schema
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'old.db'}")
+    Base.metadata.create_all(engine)
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE sources DROP COLUMN http_etag"))
+        conn.execute(text("ALTER TABLE sources DROP COLUMN http_last_modified"))
+    assert sqlite_sync_schema(engine) == ["sources.http_etag", "sources.http_last_modified"]
+    cols = {c["name"] for c in inspect(engine).get_columns("sources")}
+    assert {"http_etag", "http_last_modified"} <= cols
+    assert sqlite_sync_schema(engine) == []  # idempotent
+    engine.dispose()

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ConflictError, NotFoundError
 from app.discovery.fingerprint import content_fingerprint, durations_match
-from app.models import SourceVideo
+from app.models import Source, SourceVideo
 from app.models.enums import SourceVideoStatus
 from app.services import sources
 
@@ -44,25 +44,31 @@ def find_fingerprint_duplicate(
     return None
 
 
-def register_manual(db: Session, data: dict[str, Any]) -> SourceVideo:
-    source = sources.get(db, data["source_id"])
-    if not source.is_active:
-        raise AppError("Cannot register videos on an inactive source", code="source_inactive")
-    exists = db.scalar(
-        select(SourceVideo.id).where(
-            SourceVideo.source_id == source.id, SourceVideo.external_id == data["external_id"]
+def exists(db: Session, source_id: int, external_id: str) -> bool:
+    return (
+        db.scalar(
+            select(SourceVideo.id).where(
+                SourceVideo.source_id == source_id, SourceVideo.external_id == external_id
+            )
         )
+        is not None
     )
-    if exists is not None:
-        raise ConflictError("This video is already registered for this source")
 
+
+def ingest(db: Session, source: Source, data: dict[str, Any], origin: str) -> SourceVideo:
+    """Store a newly seen video, flagging it DUPLICATE if it matches an earlier one.
+
+    Callers must check `exists()` first; the unique constraint is the last line of defence.
+    """
     fingerprint = content_fingerprint(data["title_original"])
     data = {**data, "category": data.get("category") or source.default_category}
+    raw = {"registered": origin, **data.pop("raw_metadata", {})}
     video = SourceVideo(
         **data,
+        source_id=source.id,
         content_fingerprint=fingerprint,
         status=SourceVideoStatus.DISCOVERED,
-        raw_metadata={"registered": "manual"},
+        raw_metadata=raw,
     )
     original = find_fingerprint_duplicate(db, fingerprint, data.get("duration_seconds"))
     if original is not None:
@@ -72,6 +78,16 @@ def register_manual(db: Session, data: dict[str, Any]) -> SourceVideo:
     db.add(video)
     db.flush()
     return video
+
+
+def register_manual(db: Session, data: dict[str, Any]) -> SourceVideo:
+    source = sources.get(db, data["source_id"])
+    if not source.is_active:
+        raise AppError("Cannot register videos on an inactive source", code="source_inactive")
+    if exists(db, source.id, data["external_id"]):
+        raise ConflictError("This video is already registered for this source")
+    fields = {k: v for k, v in data.items() if k != "source_id"}
+    return ingest(db, source, fields, origin="manual")
 
 
 def list_stmt(source_id: int | None, status: SourceVideoStatus | None):  # type: ignore[no-untyped-def]

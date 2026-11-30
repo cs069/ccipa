@@ -37,15 +37,24 @@ Work resumes from the first unchecked item. Working code is never replaced by st
 - [x] Every change audited with a field-level diff
 - [x] 113 tests passing; ruff clean
 
-## Phase 3 – discovery and duplicate detection
+## Phase 3 – discovery and duplicate detection  ✅ complete (2026-11-30)
 
-- [ ] Celery app, queues (`default`, `media`), Beat schedule in Asia/Kolkata
-- [ ] RSS connector (feedparser, conditional GET, timeouts, size limits)
-- [ ] Creator-API / partner-feed connector interface + JSON feed implementation
-- [ ] Duplicate detection in the scanner: reuse Phase 2 fingerprint; add perceptual hash once media is fetched
-- [ ] Title translation (via AI interface; fake in tests), categorisation, educational score
-- [ ] Daily selection ≤ `DAILY_SOURCE_SELECTION_LIMIT`, never filled with ineligible items
-- [ ] Tests: RSS discovery, duplicates, translation, daily limit
+- [x] Celery app (`default`, `media` queues), Beat schedule 06:00 / 07:00 / 08:00 Asia/Kolkata
+- [x] Advisory locks so a stage never runs twice concurrently; every stage idempotent
+- [x] Safe fetcher: public hosts only (DNS checked, redirects re-checked), timeouts, size cap, conditional GET
+- [x] RSS/Atom connector (feedparser); JSON creator-API / partner-feed connector with `items_path` + `field_map`
+- [x] Env-var credentials (bearer or custom header); never stored or logged
+- [x] Scanner: skip known (source, external_id), dedupe within a batch, fingerprint duplicates across sources
+- [x] Failed scans recorded per source (status, error, consecutive failures) without affecting other sources
+- [x] AI provider interface + OpenAI implementation (strict JSON schema). **Not yet tested against the live API**
+- [x] Analysis: translation, category, educational score, reject off-topic / flagged / low score / low reliability / stale
+- [x] Discovery rights pre-check with immutable `rights_checks` rows (Phase 4 adds the full engine)
+- [x] Daily selection ≤ `DAILY_SOURCE_SELECTION_LIMIT` per Asia/Kolkata day, never filled with ineligible items
+- [x] Manual triggers: `POST /sources/{id}/scan`, `POST /discovery/run/{stage}`, `GET /discovery/today`, `cli discover`
+- [x] Docker Compose `worker` and `beat` services; SQLite trial databases upgraded in place
+- [x] 187 tests passing on Python 3.12 and 3.13; ruff clean
+- [ ] Perceptual-hash duplicate detection (needs media download; Phase 6)
+- [ ] Live OpenAI verification (needs your API key and go-ahead)
 
 ## Phase 4 – rights verification engine
 

@@ -82,6 +82,9 @@ class Source(IdMixin, TimestampMixin, Base):
     last_scan_status: Mapped[str | None] = mapped_column(String(32))
     last_scan_error: Mapped[str | None] = mapped_column(Text)
     consecutive_failures: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # HTTP validators from the last successful fetch, for conditional GET.
+    http_etag: Mapped[str | None] = mapped_column(String(512))
+    http_last_modified: Mapped[str | None] = mapped_column(String(128))
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
     creator: Mapped[Creator | None] = relationship(back_populates="sources")

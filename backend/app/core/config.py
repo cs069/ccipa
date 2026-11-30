@@ -65,6 +65,30 @@ class Settings(BaseSettings):
     local_storage_root: str = "./storage"
     max_evidence_upload_bytes: int = Field(default=10 * 1024 * 1024, ge=1024)
 
+    # --- Discovery (Phase 3) -------------------------------------------------
+    feed_fetch_timeout_seconds: float = Field(default=15.0, gt=0, le=120)
+    feed_max_bytes: int = Field(default=5 * 1024 * 1024, ge=1024)
+    feed_max_redirects: int = Field(default=3, ge=0, le=10)
+    feed_user_agent: str = "CCIPA-FeedFetcher/0.3 (+authorised-sources-only)"
+    min_educational_score: float = Field(default=0.6, ge=0, le=1)
+    min_reliability_score: float = Field(default=0.4, ge=0, le=1)
+    # How far back the rights pre-check re-examines previously blocked videos.
+    rights_recheck_days: int = Field(default=14, ge=1, le=365)
+    # Videos older than this when discovered are not selected (stale content).
+    max_video_age_days: int = Field(default=365, ge=1)
+
+    # --- AI provider ----------------------------------------------------------
+    # "none" disables AI analysis: new videos wait in DISCOVERED until configured.
+    ai_provider: Literal["none", "openai"] = "none"
+    openai_api_key: str | None = None
+    openai_model: str | None = None  # must be set explicitly when ai_provider=openai
+    openai_base_url: str | None = None
+    openai_timeout_seconds: float = Field(default=60.0, gt=0)
+
+    # --- Celery ---------------------------------------------------------------
+    # Defaults to REDIS_URL when unset.
+    celery_broker_url: str | None = None
+
     # --- Publishing safety --------------------------------------------------
     # Global kill-switch: when False no job may be published publicly, whatever
     # the per-account configuration says. Uploads are forced to private.
@@ -93,6 +117,10 @@ class Settings(BaseSettings):
                 raise ValueError("TOKEN_ENCRYPTION_KEYS must be set in production")
             if self.debug:
                 raise ValueError("DEBUG must be false in production")
+            if self.ai_provider == "openai" and not (self.openai_api_key and self.openai_model):
+                raise ValueError(
+                    "OPENAI_API_KEY and OPENAI_MODEL are required for ai_provider=openai"
+                )
             if self.database_url.startswith("sqlite"):
                 raise ValueError("SQLite is for local trials only; use PostgreSQL in production")
             if "*" in self.trusted_hosts:

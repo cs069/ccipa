@@ -1,4 +1,4 @@
-# CCIPA – Phase 1 services. Celery worker/beat, frontend and Nginx are added in later phases.
+# CCIPA services. The frontend and Nginx are added in later phases.
 name: ccipa
 
 services:
@@ -57,6 +57,39 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
+    networks: [internal]
+
+  worker:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-ccipa}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-ccipa}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      LOCAL_STORAGE_ROOT: /app/storage
+    volumes:
+      - mediastore:/app/storage
+    command: ["celery", "-A", "app.tasks.celery_app", "worker", "-Q", "default,media", "--concurrency", "2", "-l", "info"]
+    depends_on:
+      api: { condition: service_healthy }  # api runs the migrations first
+    networks: [internal]
+
+  beat:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-ccipa}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-ccipa}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+    # Exactly one beat instance must run, or scheduled stages would fire twice
+    # (the stages also take advisory locks as a second safeguard).
+    command: ["celery", "-A", "app.tasks.celery_app", "beat", "-l", "info", "--schedule", "/tmp/celerybeat-schedule"]
+    depends_on:
+      api: { condition: service_healthy }
     networks: [internal]
 
 volumes:

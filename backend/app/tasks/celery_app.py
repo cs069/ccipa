@@ -1,0 +1,48 @@
+"""Celery application and the daily schedule (Asia/Kolkata by default).
+
+Run:
+    celery -A app.tasks.celery_app worker -Q default,media -l info
+    celery -A app.tasks.celery_app beat -l info
+"""
+
+from __future__ import annotations
+
+from celery import Celery
+from celery.schedules import crontab
+
+from app.core.config import get_settings
+
+settings = get_settings()
+broker = settings.celery_broker_url or settings.redis_url or "memory://"
+
+celery_app = Celery("ccipa", broker=broker, include=["app.tasks.discovery"])
+celery_app.conf.update(
+    timezone=settings.timezone,
+    enable_utc=True,
+    task_default_queue="default",
+    task_acks_late=True,
+    worker_prefetch_multiplier=1,
+    task_reject_on_worker_lost=True,
+    task_time_limit=60 * 60,
+    task_soft_time_limit=55 * 60,
+    broker_connection_retry_on_startup=True,
+    result_backend=None,
+    task_ignore_result=True,
+    task_routes={"ccipa.media.*": {"queue": "media"}},
+)
+
+# Each stage only processes what the previous stage approved, and is safe to re-run.
+celery_app.conf.beat_schedule = {
+    "scan-sources-0600": {
+        "task": "ccipa.discovery.scan",
+        "schedule": crontab(hour=6, minute=0),
+    },
+    "analyse-new-videos-0700": {
+        "task": "ccipa.discovery.analyse",
+        "schedule": crontab(hour=7, minute=0),
+    },
+    "rights-precheck-and-select-0800": {
+        "task": "ccipa.discovery.rights_and_select",
+        "schedule": crontab(hour=8, minute=0),
+    },
+}
