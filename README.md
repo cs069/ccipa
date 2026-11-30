@@ -5,10 +5,11 @@ produces original English adaptations (script, narration, subtitles, thumbnails,
 renders) and publishes them to a YouTube channel and a Facebook Page through official APIs.
 Rights compliance, factual accuracy and security take priority over the daily volume target.
 
-> **Status: Phase 6 of 10 complete.** Authentication and roles; creators, sources, licences;
+> **Status: Phase 7 of 10 complete.** Authentication and roles; creators, sources, licences;
 > daily discovery; the rights engine with complaints and takedowns; and content production
 > (transcription, translation, original scripts, fact-checking, human review, narration and
-> rendering) are working and tested. See [`docs/DEVELOPMENT_CHECKLIST.md`](docs/DEVELOPMENT_CHECKLIST.md) and
+> rendering) and YouTube / Facebook publishing are working and tested (live platform APIs
+> not yet verified with real credentials). See [`docs/DEVELOPMENT_CHECKLIST.md`](docs/DEVELOPMENT_CHECKLIST.md) and
 > [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Repository layout
@@ -172,6 +173,21 @@ narrated and rendered: a 1080×1920 short (max 60 s) and a 1920×1080 long video
 original scene graphics, with intro, attribution outro, burned-in captions, SRT/VTT files and
 thumbnails. Preview with `GET /api/v1/content/{id}/assets` and
 `GET /api/v1/media-assets/{asset_id}/file`. Run now: `POST /api/v1/production/run/render`.
+
+## Publishing (Phase 7)
+
+1. Connect accounts (admin): `GET /api/v1/oauth/youtube/start` or `/oauth/facebook/start`
+   returns the official consent URL. Register these redirect URIs in Google Cloud / Meta:
+   `{PUBLIC_BASE_URL}/api/v1/oauth/youtube/callback` and `.../oauth/facebook/callback`.
+2. `POST /api/v1/content/{id}/publish` schedules SHORT and LONG uploads to the next free
+   slots (13:00, 15:00, 17:00, 19:00, 21:00 by default). Uploads are **private** unless
+   `ALLOW_PUBLIC_PUBLISHING=true` *and* the account has `public_publishing_enabled`.
+3. Due jobs run every 5 minutes (or `POST /api/v1/publishing/run`). Before each attempt the
+   rights engine re-checks the licence for that platform; public uploads need WORLDWIDE.
+4. Track jobs with `GET /api/v1/publishing-jobs`; cancel or retry failed ones.
+
+`PUBLISHING_MODE=sandbox` replaces both platforms with an offline stand-in (create accounts
+with `POST /api/v1/platform-accounts/sandbox`), so the flow can be tried without any account.
 
 ## Compliance principles
 
