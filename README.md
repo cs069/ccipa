@@ -5,12 +5,14 @@ produces original English adaptations (script, narration, subtitles, thumbnails,
 renders) and publishes them to a YouTube channel and a Facebook Page through official APIs.
 Rights compliance, factual accuracy and security take priority over the daily volume target.
 
-> **Status: Phase 9 of 10 complete.** Authentication and roles; creators, sources, licences;
-> daily discovery; the rights engine with complaints and takedowns; and content production
+> **Status: all 10 phases built.** Authentication and roles; creators, sources, licences;
+> daily discovery; the rights engine with complaints and takedowns; content production
 > (transcription, translation, original scripts, fact-checking, human review, narration and
-> rendering) and YouTube / Facebook publishing are working and tested (live platform APIs
-> not yet verified with real credentials). See [`docs/DEVELOPMENT_CHECKLIST.md`](docs/DEVELOPMENT_CHECKLIST.md) and
-> [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+> rendering); YouTube / Facebook publishing; analytics and the dashboard; security hardening
+> and CI; and the Docker + Nginx + HTTPS deployment are working and tested with mocked APIs.
+> The live OpenAI, YouTube and Meta APIs have **not** yet been verified with real credentials.
+> See [`docs/DEVELOPMENT_CHECKLIST.md`](docs/DEVELOPMENT_CHECKLIST.md),
+> [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 ## Repository layout
 
@@ -18,8 +20,9 @@ Rights compliance, factual accuracy and security take priority over the daily vo
 backend/        FastAPI app (app/), Alembic migrations, tests
 frontend/       React + TypeScript + Tailwind dashboard (Phase 8)
 docker/         Dockerfiles
-scripts/        operational scripts (DB backup)
-docs/           architecture and development checklist
+deploy/         Nginx (HTTPS) and certbot configuration for the server
+scripts/        server scripts: certificate setup, backup/restore, monitoring
+docs/           architecture, deployment guide, security notes, development checklist
 storage/        local media scratch space (git-ignored)
 ```
 
@@ -68,7 +71,8 @@ docker compose exec api python -m app.cli create-admin --email you@example.com -
 curl http://127.0.0.1:8000/health/ready
 ```
 
-The API binds to `127.0.0.1:8000` only; Nginx with HTTPS is added in Phase 10.
+The API binds to `127.0.0.1:8000` only. For a server with a domain, Nginx and Let's Encrypt
+HTTPS, follow [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 ## Running tests
 

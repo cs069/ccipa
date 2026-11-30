@@ -87,3 +87,32 @@ jobs:
       - name: npm dependency audit
         working-directory: frontend
         run: npm audit --audit-level=high
+
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shell scripts pass shellcheck
+        run: shellcheck scripts/*.sh deploy/nginx/*.sh deploy/certbot/*.sh
+      - name: Compose files are valid (production layer included)
+        env:
+          COMPOSE_FILE: docker-compose.yml:docker-compose.prod.yml
+          DOMAIN: ccipa.example.com
+          POSTGRES_PASSWORD: ci-only
+          REDIS_PASSWORD: ci-only
+        run: |
+          touch .env
+          docker compose config -q
+          # The API must not be published on the host in production; only Nginx is.
+          ! docker compose config | grep -q 'published: "8000"'
+      - name: Nginx config renders and passes nginx -t
+        run: |
+          mkdir -p /tmp/le/live/ccipa.example.com
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=ccipa.example.com \
+            -keyout /tmp/le/live/ccipa.example.com/privkey.pem \
+            -out /tmp/le/live/ccipa.example.com/fullchain.pem
+          docker run --rm -e DOMAIN=ccipa.example.com --add-host api:127.0.0.1 \
+            -v "$PWD/deploy/nginx:/etc/ccipa-nginx:ro" -v /tmp/le:/etc/letsencrypt:ro \
+            nginx:1.27-alpine sh -c '/etc/ccipa-nginx/render-config.sh && nginx -t'
+      - name: Image builds
+        run: docker build -f docker/backend.Dockerfile -t ccipa-api:ci .

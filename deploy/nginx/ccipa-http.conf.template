@@ -1,0 +1,15 @@
+# CCIPA bootstrap config: used only until the first Let's Encrypt certificate exists.
+# It answers the ACME challenge and nothing else, so the app is never served over plain HTTP.
+server {
+    listen 80 default_server;
+    server_name ${DOMAIN};
+    server_tokens off;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+    location / {
+        return 503 "CCIPA is waiting for its TLS certificate. Run scripts/init_letsencrypt.sh.\n";
+        default_type text/plain;
+    }
+}
