@@ -83,14 +83,16 @@ Work resumes from the first unchecked item. Working code is never replaced by st
 - [x] 09:00 prepare and 10:00 fact-check Celery stages + manual run endpoints
 - [x] Tests with a fake AI provider and mocked HTTP (real tiny FFmpeg files)
 
-## Phase 6 – narration, rendering, thumbnails
+## Phase 6 – narration, rendering, thumbnails ✅
 
-- [ ] TTS interface (male/female voices, styles, speed)
-- [ ] S3 storage service
-- [ ] FFmpeg render: 1080×1920 short, 1920×1080 long, intro/outro, subtitles (SRT/VTT, burned-in option)
-- [ ] Only licensed footage + original graphics; no crop/mirror of source
-- [ ] Thumbnail generator with branding
-- [ ] Tests (small real FFmpeg renders)
+- [x] TTS interface: OpenAI TTS (male/female voices, style instructions, speed; not yet verified live) and an offline demo tone
+- [x] S3-compatible storage (AWS S3, R2, MinIO) with private, server-side-encrypted objects
+- [x] Original scene graphics drawn with Pillow (no source footage; never crops or mirrors the source)
+- [x] FFmpeg render: 1080×1920 SHORT (≤ 60 s enforced) and 1920×1080 LONG, intro and attribution outro, burned-in captions (switchable), SRT + VTT sidecars
+- [x] Branded thumbnails (1280×720 and 1080×1920); demo renders are watermarked
+- [x] Chinese creator names drawn with a CJK font when available, otherwise credited in the description
+- [x] Rights re-check before rendering; 11:00–21:00 render stage (every 30 min); re-render endpoint; asset preview/download
+- [x] Tests with small real FFmpeg renders
 
 ## Phase 7 – YouTube and Facebook publishing
 

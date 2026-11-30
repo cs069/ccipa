@@ -60,8 +60,14 @@ class Settings(BaseSettings):
     max_request_body_bytes: int = Field(default=10 * 1024 * 1024, ge=1024)
 
     # --- Storage -------------------------------------------------------------
-    # "local" stores files under LOCAL_STORAGE_ROOT; "s3" is added in Phase 6.
-    storage_backend: Literal["local"] = "local"
+    # "local" stores files under LOCAL_STORAGE_ROOT; "s3" uses any S3-compatible service.
+    storage_backend: Literal["local", "s3"] = "local"
+    s3_bucket: str | None = None
+    s3_prefix: str = ""
+    s3_region: str | None = None
+    s3_endpoint_url: str | None = None  # e.g. Cloudflare R2, MinIO, Wasabi
+    s3_access_key_id: str | None = None  # optional: default AWS credential chain otherwise
+    s3_secret_access_key: str | None = None
     local_storage_root: str = "./storage"
     max_evidence_upload_bytes: int = Field(default=10 * 1024 * 1024, ge=1024)
 
@@ -108,6 +114,23 @@ class Settings(BaseSettings):
     ffmpeg_path: str | None = None  # default: bundled imageio-ffmpeg binary, then PATH
     channel_name: str = "CCIPA Explains"
 
+    # --- Narration & rendering (Phase 6) -------------------------------------------------
+    # Defaults to AI_PROVIDER ("openai" -> OpenAI TTS, "demo" -> offline placeholder tone).
+    tts_provider: Literal["none", "openai", "demo"] | None = None
+    openai_tts_model: str = "gpt-4o-mini-tts"
+    tts_voice_male: str = "onyx"
+    tts_voice_female: str = "nova"
+    default_narration_voice: Literal["male", "female"] = "female"
+    default_narration_style: str = "warm, clear, curious documentary narrator"
+    burn_in_subtitles: bool = True
+    brand_primary_color: str = "#12355B"
+    brand_accent_color: str = "#FFB703"
+    font_path: str | None = None  # TTF/OTF; Pillow's bundled font otherwise
+    cjk_font_path: str | None = None  # for Chinese names in attributions; auto-detected otherwise
+    intro_seconds: float = Field(default=2.0, ge=0, le=10)
+    outro_seconds: float = Field(default=4.0, ge=2, le=15)
+    render_preset: str = "veryfast"
+
     # --- Celery ---------------------------------------------------------------
     # Defaults to REDIS_URL when unset.
     celery_broker_url: str | None = None
@@ -144,6 +167,10 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "OPENAI_API_KEY and OPENAI_MODEL are required for ai_provider=openai"
                 )
+            if self.storage_backend == "s3" and not self.s3_bucket:
+                raise ValueError("S3_BUCKET is required with STORAGE_BACKEND=s3")
+            if self.tts_provider == "demo":
+                raise ValueError("TTS_PROVIDER=demo is for local testing only")
             if self.ai_provider == "demo":
                 raise ValueError("AI_PROVIDER=demo is for local testing only")
             if self.database_url.startswith("sqlite"):

@@ -5,10 +5,10 @@ produces original English adaptations (script, narration, subtitles, thumbnails,
 renders) and publishes them to a YouTube channel and a Facebook Page through official APIs.
 Rights compliance, factual accuracy and security take priority over the daily volume target.
 
-> **Status: Phase 5 of 10 complete.** Authentication and roles; creators, sources, licences;
+> **Status: Phase 6 of 10 complete.** Authentication and roles; creators, sources, licences;
 > daily discovery; the rights engine with complaints and takedowns; and content production
-> (transcription, translation, original scripts, fact-checking, human review) are working and
-> tested. See [`docs/DEVELOPMENT_CHECKLIST.md`](docs/DEVELOPMENT_CHECKLIST.md) and
+> (transcription, translation, original scripts, fact-checking, human review, narration and
+> rendering) are working and tested. See [`docs/DEVELOPMENT_CHECKLIST.md`](docs/DEVELOPMENT_CHECKLIST.md) and
 > [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Repository layout
@@ -164,6 +164,14 @@ Roles: `admin`, `rights_manager`, `editor`, `viewer`.
 * Run a stage now: `POST /api/v1/production/run/{prepare|fact_check}` (admin).
 * `AI_PROVIDER=demo` runs everything offline with placeholder text marked DEMO, for trying the
   flow locally; demo content can never be published.
+
+## Narration and rendering (Phase 6)
+
+From 11:00 (every 30 minutes until 21:00) content whose SHORT and LONG scripts are approved is
+narrated and rendered: a 1080×1920 short (max 60 s) and a 1920×1080 long video built from
+original scene graphics, with intro, attribution outro, burned-in captions, SRT/VTT files and
+thumbnails. Preview with `GET /api/v1/content/{id}/assets` and
+`GET /api/v1/media-assets/{asset_id}/file`. Run now: `POST /api/v1/production/run/render`.
 
 ## Compliance principles
 

@@ -1,7 +1,8 @@
-"""Object storage abstraction. Local filesystem now; S3-compatible backend in Phase 6."""
+"""Object storage abstraction: local filesystem or any S3-compatible service."""
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
 import re
@@ -95,13 +96,90 @@ class LocalStorage:
         return self._path(key).is_file()
 
 
+class S3Storage:
+    """S3-compatible object storage (AWS S3, Cloudflare R2, MinIO, ...). Objects are private;
+    nothing is ever made publicly readable."""
+
+    def __init__(self, bucket: str, prefix: str = "", client: object | None = None) -> None:
+        self.bucket = bucket
+        self.prefix = prefix.strip("/") + "/" if prefix.strip("/") else ""
+        if client is None:
+            import boto3
+
+            s = get_settings()
+            client = boto3.client(
+                "s3",
+                region_name=s.s3_region,
+                endpoint_url=s.s3_endpoint_url,
+                aws_access_key_id=s.s3_access_key_id,
+                aws_secret_access_key=s.s3_secret_access_key,
+            )
+        self.client = client
+
+    def _key(self, key: str) -> str:
+        return self.prefix + _check_key(key)
+
+    def put(self, key: str, data: bytes, content_type: str) -> None:
+        self.client.put_object(  # type: ignore[attr-defined]
+            Bucket=self.bucket,
+            Key=self._key(key),
+            Body=data,
+            ContentType=content_type,
+            ServerSideEncryption="AES256",
+        )
+
+    def put_file(self, key: str, path: str, content_type: str) -> None:
+        self.client.upload_file(  # type: ignore[attr-defined]
+            path,
+            self.bucket,
+            self._key(key),
+            ExtraArgs={"ContentType": content_type, "ServerSideEncryption": "AES256"},
+        )
+
+    def get(self, key: str) -> bytes:
+        obj = self.client.get_object(Bucket=self.bucket, Key=self._key(key))  # type: ignore[attr-defined]
+        return obj["Body"].read()
+
+    def exists(self, key: str) -> bool:
+        try:
+            self.client.head_object(Bucket=self.bucket, Key=self._key(key))  # type: ignore[attr-defined]
+        except Exception as exc:
+            code = str(getattr(exc, "response", {}).get("Error", {}).get("Code", ""))
+            if code in ("404", "NoSuchKey", "NotFound"):
+                return False
+            raise StorageError(f"S3 head_object failed: {exc}") from exc
+        return True
+
+    @contextmanager
+    def local_path(self, key: str) -> Iterator[str]:
+        """Download to a temporary file for tools (FFmpeg) that need a path."""
+        suffix = os.path.splitext(key)[1]
+        fd, path = tempfile.mkstemp(prefix="ccipa-s3-", suffix=suffix)
+        os.close(fd)
+        try:
+            self.client.download_file(self.bucket, self._key(key), path)  # type: ignore[attr-defined]
+            yield path
+        finally:
+            with contextlib.suppress(OSError):
+                os.remove(path)
+
+    def delete(self, key: str) -> None:
+        self.client.delete_object(Bucket=self.bucket, Key=self._key(key))  # type: ignore[attr-defined]
+
+
 _storage: Storage | None = None
 
 
 def get_storage() -> Storage:
     global _storage
     if _storage is None:
-        _storage = LocalStorage(get_settings().local_storage_root)
+        s = get_settings()
+        if s.storage_backend == "s3":
+            if not s.s3_bucket:
+                raise StorageError("S3_BUCKET must be set when STORAGE_BACKEND=s3")
+            _storage = S3Storage(s.s3_bucket, s.s3_prefix)
+        else:
+            _storage = LocalStorage(s.local_storage_root)
     return _storage
 
 
