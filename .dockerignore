@@ -1,0 +1,20 @@
+# Keep secrets, local data and build caches out of the image build context.
+**/.env
+**/.env.*
+!.env.example
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+**/.coverage
+**/htmlcov
+**/*.db
+**/*.sqlite*
+storage
+backend/storage
+frontend/node_modules
+frontend/dist
+.git
+.github

@@ -6,9 +6,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
-# ffmpeg is needed by the video pipeline (Phase 6); installed now so the image is stable.
+# ffmpeg renders the videos; Noto CJK draws the Chinese creator names in attributions.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core tini \
+ && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core fonts-noto-cjk tini \
  && rm -rf /var/lib/apt/lists/*
 
 RUN groupadd --system ccipa && useradd --system --gid ccipa --home /app ccipa

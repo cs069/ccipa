@@ -1,8 +1,19 @@
-# CCIPA services. The frontend and Nginx are added in later phases.
+# CCIPA services. The dashboard is built into the API image (served at /app/).
+# On a server, add the Nginx + Let's Encrypt layer:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# See docs/DEPLOYMENT.md.
 name: ccipa
+
+# Container logs are rotated by Docker: at most 5 x 20 MB per service.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
 
 services:
   postgres:
+    logging: *logging
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
@@ -19,6 +30,7 @@ services:
     networks: [internal]
 
   redis:
+    logging: *logging
     image: redis:7-alpine
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD must be set}"]
@@ -34,6 +46,7 @@ services:
     networks: [internal]
 
   api:
+    logging: *logging
     build:
       context: .
       dockerfile: docker/backend.Dockerfile
@@ -49,17 +62,18 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
-    # Bound to localhost only; Nginx (Phase 10) terminates TLS in front of it.
+    # Bound to localhost only. docker-compose.prod.yml removes this and puts Nginx in front.
     ports:
       - "127.0.0.1:8000:8000"
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health/ready').status==200 else 1)"]
+      test: ["CMD", "python", "-m", "app.healthcheck"]
       interval: 15s
       timeout: 5s
       retries: 5
     networks: [internal]
 
   worker:
+    logging: *logging
     build:
       context: .
       dockerfile: docker/backend.Dockerfile
@@ -77,6 +91,7 @@ services:
     networks: [internal]
 
   beat:
+    logging: *logging
     build:
       context: .
       dockerfile: docker/backend.Dockerfile

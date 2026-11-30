@@ -25,9 +25,44 @@ def render_env(database_url: str) -> str:
             "TRUSTED_HOSTS=*",
             "LOCAL_STORAGE_ROOT=./storage",
             "ALLOW_PUBLIC_PUBLISHING=false",
+            *LOCAL_TRIAL_SETTINGS,
             "",
         ]
     )
+
+
+# Offline stand-ins so a local trial runs the whole pipeline without any external account:
+# demo AI (marked DEMO, never publishable for real) and sandbox publishing (no uploads).
+LOCAL_TRIAL_SETTINGS = [
+    "# Local trial: offline demo AI and sandbox publishing (nothing leaves this computer).",
+    "# To try real services, set AI_PROVIDER=openai with OPENAI_API_KEY / OPENAI_MODEL,",
+    "# and PUBLISHING_MODE=live with your Google / Meta app credentials.",
+    "AI_PROVIDER=demo",
+    "PUBLISHING_MODE=sandbox",
+]
+
+
+def add_missing_trial_settings(path: Path) -> list[str]:
+    """Append the local-trial settings an older generated .env lacks. Returns the keys added.
+
+    Only keys that are absent are added; a value the person set is never changed.
+    """
+    text = path.read_text(encoding="utf-8")
+    present = {
+        line.split("=", 1)[0].strip()
+        for line in text.splitlines()
+        if "=" in line and not line.lstrip().startswith("#")
+    }
+    missing = [
+        line
+        for line in LOCAL_TRIAL_SETTINGS
+        if not line.startswith("#") and line.split("=", 1)[0] not in present
+    ]
+    if missing:
+        comments = [line for line in LOCAL_TRIAL_SETTINGS if line.startswith("#")]
+        block = "\n".join(["", *comments, *missing, ""])
+        path.write_text(text.rstrip("\n") + "\n" + block, encoding="utf-8")
+    return [line.split("=", 1)[0] for line in missing]
 
 
 def write_env(path: Path, database_url: str, *, overwrite: bool = False) -> bool:

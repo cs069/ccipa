@@ -5,12 +5,14 @@ produces original English adaptations (script, narration, subtitles, thumbnails,
 renders) and publishes them to a YouTube channel and a Facebook Page through official APIs.
 Rights compliance, factual accuracy and security take priority over the daily volume target.
 
-> **Status: Phase 9 of 10 complete.** Authentication and roles; creators, sources, licences;
-> daily discovery; the rights engine with complaints and takedowns; and content production
+> **Status: all 10 phases built.** Authentication and roles; creators, sources, licences;
+> daily discovery; the rights engine with complaints and takedowns; content production
 > (transcription, translation, original scripts, fact-checking, human review, narration and
-> rendering) and YouTube / Facebook publishing are working and tested (live platform APIs
-> not yet verified with real credentials). See [`docs/DEVELOPMENT_CHECKLIST.md`](docs/DEVELOPMENT_CHECKLIST.md) and
-> [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+> rendering); YouTube / Facebook publishing; analytics and the dashboard; security hardening
+> and CI; and the Docker + Nginx + HTTPS deployment are working and tested with mocked APIs.
+> The live OpenAI, YouTube and Meta APIs have **not** yet been verified with real credentials.
+> See [`docs/DEVELOPMENT_CHECKLIST.md`](docs/DEVELOPMENT_CHECKLIST.md),
+> [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 ## Repository layout
 
@@ -18,8 +20,9 @@ Rights compliance, factual accuracy and security take priority over the daily vo
 backend/        FastAPI app (app/), Alembic migrations, tests
 frontend/       React + TypeScript + Tailwind dashboard (Phase 8)
 docker/         Dockerfiles
-scripts/        operational scripts (DB backup)
-docs/           architecture and development checklist
+deploy/         Nginx (HTTPS) and certbot configuration for the server
+scripts/        server scripts: certificate setup, backup/restore, monitoring
+docs/           architecture, deployment guide, security notes, development checklist
 storage/        local media scratch space (git-ignored)
 ```
 
@@ -34,7 +37,13 @@ Windows tick **"Add python.exe to PATH"**).
 The first run installs everything into `backend/.venv` and writes `backend/.env` with fresh
 secret keys. It asks where to keep data: **quick trial** (a local SQLite file, nothing to
 install) or **PostgreSQL**. It then creates the tables, asks you for the first admin
-account, starts the API and opens http://localhost:8000/docs. Later runs skip what is done.
+account, offers to load **demo data** (one made-up video taken through every stage), starts
+CCIPA and opens the dashboard at http://localhost:8000/app/. Later runs skip what is done.
+
+The local `.env` uses `AI_PROVIDER=demo` and `PUBLISHING_MODE=sandbox`: offline stand-ins
+for OpenAI and the YouTube / Facebook APIs, so a trial never calls an external service or
+uploads anything. Demo output is labelled DEMO and can never be published for real. To load
+the demo data later: `python -m app.cli demo-seed` (from `backend/`, with the venv's Python).
 
 Quick-trial (SQLite) mode is for trying CCIPA on your own computer only. The application
 refuses to start with SQLite when `ENVIRONMENT=production`, and the automated tests run on
@@ -68,7 +77,8 @@ docker compose exec api python -m app.cli create-admin --email you@example.com -
 curl http://127.0.0.1:8000/health/ready
 ```
 
-The API binds to `127.0.0.1:8000` only; Nginx with HTTPS is added in Phase 10.
+The API binds to `127.0.0.1:8000` only. For a server with a domain, Nginx and Let's Encrypt
+HTTPS, follow [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 ## Running tests
 

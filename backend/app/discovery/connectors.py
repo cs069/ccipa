@@ -164,8 +164,13 @@ def parse_rss(body: bytes, max_items: int) -> ParseOutcome:
             if str(enc.get("type", "")).startswith(("video/", "audio/")):
                 media_url = enc.get("href")
                 break
-        if media_url is None and entry.get("media_content"):
-            media_url = entry["media_content"][0].get("url")
+        if media_url is None:
+            # Only real audio/video files. YouTube channel feeds list the watch-page player
+            # (application/x-shockwave-flash) here, which must never be downloaded.
+            for mc in entry.get("media_content") or []:
+                if str(mc.get("type", "")).startswith(("video/", "audio/")):
+                    media_url = mc.get("url")
+                    break
         raw = {
             "external_id": entry.get("id") or entry.get("guid") or entry.get("link"),
             "url": entry.get("link"),

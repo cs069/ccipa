@@ -10,7 +10,8 @@ What it does, each step skipped when already done:
   4. checks the database connection (and creates the PostgreSQL database if it is missing)
   5. creates or updates the tables
   6. asks for the first administrator account if there is none
-  7. starts the API and opens http://localhost:8000/docs
+  7. offers to load demo data (one sample video taken through the whole pipeline)
+  8. starts CCIPA and opens the dashboard at http://localhost:8000/app/
 
 Only the Python standard library is used here, so it runs before anything is installed.
 Local testing only: never use the generated .env on a server.
@@ -35,6 +36,7 @@ ENV_FILE = BACKEND / ".env"
 REQUIREMENTS = BACKEND / "requirements.txt"
 MARKER = VENV / ".ccipa-requirements.sha256"
 HOST, PORT = "127.0.0.1", 8000
+APP_URL = f"http://localhost:{PORT}/app/"
 DOCS_URL = f"http://localhost:{PORT}/docs"
 
 POSTGRES_HELP = """
@@ -78,7 +80,11 @@ def run(*args: str, check: bool = True, quiet: bool = False) -> int:
 
 def ask(prompt: str, default: str = "") -> str:
     suffix = f" [{default}]" if default else ""
-    answer = input(f"{prompt}{suffix}: ").strip()
+    try:
+        answer = input(f"{prompt}{suffix}: ").strip()
+    except EOFError:  # no keyboard attached (e.g. input piped in): take the default
+        print()
+        answer = ""
     return answer or default
 
 
@@ -123,6 +129,13 @@ def postgres_url_from_prompts() -> str:
 def step_env() -> None:
     if ENV_FILE.exists():
         say("Using existing backend/.env")
+        # .env files from earlier versions lack the offline demo settings; add only what is missing.
+        code = (
+            "import sys; from pathlib import Path; from app.devsetup import add_missing_trial_settings;"
+            "added = add_missing_trial_settings(Path('.env'));"
+            "print('    Added to backend/.env: ' + ', '.join(added)) if added else None"
+        )
+        run("-c", code, check=False)
         return
     say("First-time setup: where should CCIPA keep its data?")
     print("  [1] Quick trial - a local file, nothing else to install (recommended to try it)")
@@ -156,11 +169,37 @@ def step_tables_and_admin() -> None:
     run("-m", "app.cli", "ensure-admin")
 
 
+def demo_mode() -> bool:
+    text = ENV_FILE.read_text(encoding="utf-8") if ENV_FILE.exists() else ""
+    values = dict(
+        line.split("=", 1) for line in text.splitlines() if "=" in line and not line.startswith("#")
+    )
+    return (
+        values.get("AI_PROVIDER", "").strip() == "demo"
+        and values.get("PUBLISHING_MODE", "").strip() == "sandbox"
+    )
+
+
+def step_demo_data() -> None:
+    if not demo_mode():
+        return
+    check = "from app.demoseed import already_seeded; import sys; sys.exit(0 if already_seeded() else 1)"
+    if run("-c", check, check=False) == 0:
+        say("Demo data already loaded")
+        return
+    say("Demo data: one made-up video taken through every stage (offline, about a minute)")
+    if ask("Load demo data now? (y/n)", "y").lower().startswith("y"):
+        if run("-m", "app.cli", "demo-seed", check=False) != 0:
+            print("    Demo data could not be loaded; CCIPA still starts. You can retry with:")
+            print("    backend/.venv python -m app.cli demo-seed")
+
+
 def step_start() -> None:
-    say(f"Starting CCIPA. Open {DOCS_URL} (it should open by itself).")
-    print("    Sign in: click 'Authorize', enter your admin email as username and your password.")
+    say(f"Starting CCIPA. Open {APP_URL} (it should open by itself).")
+    print("    Sign in with the administrator email and password you created.")
+    print(f"    API documentation for developers: {DOCS_URL}")
     print("    Stop the server: press Ctrl+C in this window.\n", flush=True)
-    threading.Timer(4.0, lambda: webbrowser.open(DOCS_URL)).start()
+    threading.Timer(4.0, lambda: webbrowser.open(APP_URL)).start()
     try:
         code = run("-m", "uvicorn", "app.main:app", "--host", HOST, "--port", str(PORT),
                    check=False)
@@ -179,6 +218,7 @@ def main() -> None:
     step_env()
     step_database()
     step_tables_and_admin()
+    step_demo_data()
     step_start()
 
 

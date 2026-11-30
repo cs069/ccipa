@@ -123,7 +123,15 @@ Work resumes from the first unchecked item. Working code is never replaced by st
 - [x] Dependency audit: `pip-audit` and `npm audit` clean
 - [x] GitHub Actions CI: ruff (lint + format), pytest on Python 3.12/3.13 against PostgreSQL 16 with an 85 % coverage floor, `alembic check`, dashboard build up-to-date check, dependency audits
 
-## Phase 10 – VPS deployment
+## Phase 10 – VPS deployment ✅
 
-- [ ] Compose: worker, beat, frontend, Nginx with HTTPS (Let's Encrypt)
-- [ ] Deployment guide, backups cron, log rotation, monitoring
+- [x] `docker-compose.prod.yml`: Nginx (HTTPS, HTTP/2, HTTP→HTTPS redirect, unknown hosts dropped, login rate limit, streamed media uploads) and certbot renewal; the API is no longer published on the host
+- [x] Let's Encrypt bootstrap (`scripts/init_letsencrypt.sh`): ACME-only config until the certificate exists, then automatic switch to HTTPS; Nginx reloads twice a day for renewals
+- [x] Worker (`default` + `media` queues) and a single beat; the dashboard is served by the API image
+- [x] Container health probe that works with explicit `TRUSTED_HOSTS` (`python -m app.healthcheck`); `.dockerignore` keeps `.env` and local data out of the image
+- [x] Backups of the database **and** media/evidence volume with verification and retention (`scripts/backup.sh`), and `scripts/restore.sh`
+- [x] Docker log rotation for every service; `scripts/monitor.sh` (API via HTTPS, Celery ping, beat, disk, certificate expiry, optional webhook alert)
+- [x] Deployment guide: `docs/DEPLOYMENT.md` (VPS, DNS, firewall, `.env`, OAuth redirect URIs, first private upload, going public)
+- [x] Verified in Docker: full stack up with the production layer and a test certificate; HTTPS, redirects, host filtering, headers, rate limiting, Celery, backup → wipe → restore
+- [x] CI job: shellcheck, `docker compose config`, rendered Nginx config passes `nginx -t`, image build
+- [ ] Not yet verified: a real Let's Encrypt issuance on a public domain (needs your server)

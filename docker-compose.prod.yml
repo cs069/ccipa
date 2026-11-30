@@ -1,0 +1,52 @@
+# Production layer: Nginx terminates HTTPS with Let's Encrypt certificates.
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# Needs DOMAIN and LETSENCRYPT_EMAIL in .env. First certificate: scripts/init_letsencrypt.sh.
+name: ccipa
+
+services:
+  api:
+    # Only Nginx reaches the API, over the internal network.
+    ports: !reset []
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN must be set in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/nginx:/etc/ccipa-nginx:ro
+      - ./deploy/nginx/40-ccipa.sh:/docker-entrypoint.d/40-ccipa.sh:ro
+      - letsencrypt:/etc/letsencrypt:ro
+      - certbot-webroot:/var/www/certbot:ro
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "nginx", "-t", "-q"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+    networks: [internal]
+
+  certbot:
+    image: certbot/certbot:v3.0.1
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    # Renewal loop: certbot only renews certificates that are within 30 days of expiry.
+    entrypoint: ["/bin/sh", "/etc/ccipa-certbot/renew-loop.sh"]
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+      - certbot-webroot:/var/www/certbot
+      - ./deploy/certbot:/etc/ccipa-certbot:ro
+    networks: [internal]
+
+volumes:
+  letsencrypt:
+  certbot-webroot:

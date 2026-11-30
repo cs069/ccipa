@@ -5,6 +5,7 @@
     python -m app.cli check-db                                   # can we connect?
     python -m app.cli init-db                                    # create/upgrade tables
     python -m app.cli ensure-admin                               # prompt if no admin yet
+    python -m app.cli demo-seed                                  # sample data (local trial)
 
 The password is read interactively (or from CCIPA_ADMIN_PASSWORD for automation)
 so it never appears in shell history.
@@ -170,6 +171,17 @@ def _discover(args: argparse.Namespace) -> int:
     return 0
 
 
+def _demo_seed(args: argparse.Namespace) -> int:
+    from app.demoseed import DemoSeedError, seed
+
+    try:
+        seed()
+    except DemoSeedError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="ccipa")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -201,6 +213,9 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("ensure-admin", help="Create an admin if none exists").set_defaults(
         func=_ensure_admin
     )
+    sub.add_parser(
+        "demo-seed", help="Load sample data through the whole pipeline (demo AI + sandbox only)"
+    ).set_defaults(func=_demo_seed)
     args = parser.parse_args(argv)
     return int(args.func(args))
 

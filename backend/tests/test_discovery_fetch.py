@@ -171,3 +171,45 @@ def test_timeouts_reported() -> None:
 
     with pytest.raises(FetchError, match="Timed out"):
         fetcher_for(handler).get("https://feeds.example.cn/a.xml")
+
+
+YOUTUBE_CHANNEL_FEED = b"""<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/"
+      xmlns="http://www.w3.org/2005/Atom">
+ <title>Example channel</title>
+ <entry>
+  <id>yt:video:abc123XYZ00</id>
+  <yt:videoId>abc123XYZ00</yt:videoId>
+  <title>Why is the sky blue?</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=abc123XYZ00"/>
+  <published>2026-11-01T08:00:00+00:00</published>
+  <media:group>
+   <media:title>Why is the sky blue?</media:title>
+   <media:content url="https://www.youtube.com/v/abc123XYZ00?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i.ytimg.com/vi/abc123XYZ00/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Rayleigh scattering explained.</media:description>
+  </media:group>
+ </entry>
+</feed>"""
+
+
+def test_youtube_channel_feed_parses_without_a_media_url() -> None:
+    """The watch-page player in YouTube feeds is not a media file and must not be fetched."""
+    outcome = parse_rss(YOUTUBE_CHANNEL_FEED, 50)
+    assert len(outcome.items) == 1
+    item = outcome.items[0]
+    assert item.external_id == "yt:video:abc123XYZ00"
+    assert item.url == "https://www.youtube.com/watch?v=abc123XYZ00"
+    assert item.title == "Why is the sky blue?"
+    assert item.thumbnail_url == "https://i.ytimg.com/vi/abc123XYZ00/hqdefault.jpg"
+    assert "media_url" not in item.extra
+
+
+def test_rss_media_content_video_file_is_kept() -> None:
+    body = b"""<?xml version="1.0"?><rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel>
+    <title>Partner</title><item><guid>v1</guid><title>Clip</title><link>https://partner.example.com/v1</link>
+    <media:content url="https://cdn.partner.example.com/v1.mp4" type="video/mp4" duration="120"/>
+    </item></channel></rss>"""
+    item = parse_rss(body, 10).items[0]
+    assert item.extra["media_url"] == "https://cdn.partner.example.com/v1.mp4"
+    assert item.duration_seconds == 120
