@@ -180,3 +180,23 @@ class PublishAttemptOutcome(enum.StrEnum):
 class ActorType(enum.StrEnum):
     USER = "user"
     SYSTEM = "system"
+
+
+class ComplaintStatus(enum.StrEnum):
+    OPEN = "open"  # received; affected content is blocked from further publishing
+    UNDER_REVIEW = "under_review"
+    UPHELD = "upheld"  # complaint valid: content stays down
+    REJECTED = "rejected"  # complaint invalid: a person may restore publishing
+    WITHDRAWN = "withdrawn"
+
+
+class TakedownActionType(enum.StrEnum):
+    MAKE_PRIVATE = "make_private"  # emergency, reversible
+    DELETE = "delete"  # final, irreversible
+
+
+class TakedownActionStatus(enum.StrEnum):
+    PENDING = "pending"
+    DONE = "done"
+    FAILED = "failed"
+    NOT_CONFIGURED = "not_configured"  # no platform client available yet

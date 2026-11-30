@@ -212,5 +212,9 @@ def revoke_licence(
         details={"reason": body.reason},
         **meta,
     )
+    # Everything that relied on this licence is re-assessed; live uploads are made private.
+    from app.rights.lifecycle import reassess
+
+    reassess(db, lic, "revoked", actor=user)
     db.commit()
     return lic
