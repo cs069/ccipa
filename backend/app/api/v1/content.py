@@ -5,19 +5,21 @@ import tempfile
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, File, Query, UploadFile
+from fastapi.responses import FileResponse, Response
 from sqlalchemy import select
 
 from app.api.deps import AdminUser, CurrentUser, DbSession, EditorUser, RequestMeta
 from app.core.config import get_settings
 from app.core.errors import AppError, ConflictError, NotFoundError
-from app.models import Content, FactCheckResult, Script
+from app.models import Content, FactCheckResult, MediaAsset, Script
 from app.models.enums import ContentStatus
-from app.production import media, scripting
+from app.production import media, render, scripting
 from app.schemas.common import Page
 from app.schemas.content import (
     ContentDetail,
     ContentRead,
     FactCheckRead,
+    MediaAssetRead,
     NarrationSettings,
     ScriptApprove,
     ScriptEdit,
@@ -26,11 +28,12 @@ from app.schemas.content import (
 )
 from app.services import audit, source_videos
 from app.services.common import paginate
+from app.services.storage import LocalStorage, get_storage
 from app.tasks.locks import advisory_lock
 
 router = APIRouter(tags=["content"])
 
-ProductionStage = Literal["prepare", "fact_check"]
+ProductionStage = Literal["prepare", "fact_check", "render"]
 
 
 def _content(db: DbSession, content_id: int) -> Content:
@@ -219,7 +222,11 @@ def run_production_stage(
     """Run a production stage now (for local testing without Celery)."""
     audit.record(db, "production.run_requested", actor=user, details={"stage": stage}, **meta)
     db.commit()
-    fns = {"prepare": scripting.stage_prepare, "fact_check": scripting.stage_fact_check}
+    fns = {
+        "prepare": scripting.stage_prepare,
+        "fact_check": scripting.stage_fact_check,
+        "render": render.stage_render,
+    }
     with advisory_lock(db, f"production.{stage}") as got:
         if not got:
             return {"skipped": "already running"}
@@ -271,3 +278,48 @@ async def upload_source_media(
         "size_bytes": asset.size_bytes,
         "duration_seconds": asset.duration_seconds,
     }
+
+
+@router.post("/content/{content_id}/rerender", response_model=ContentRead)
+def rerender(db: DbSession, user: EditorUser, meta: RequestMeta, content_id: int) -> Content:
+    """Render again (e.g. after changing the narration voice); runs at the next render stage."""
+    c = _content(db, content_id)
+    try:
+        render.rerender(db, c)
+    except render.RenderError as exc:
+        raise ConflictError(str(exc)) from exc
+    audit.record(db, "content.rerender", actor=user, entity_type="content", entity_id=c.id, **meta)
+    db.commit()
+    return c
+
+
+@router.get("/content/{content_id}/assets", response_model=list[MediaAssetRead])
+def list_assets(db: DbSession, _: CurrentUser, content_id: int) -> list[MediaAsset]:
+    _content(db, content_id)
+    return list(
+        db.scalars(
+            select(MediaAsset).where(MediaAsset.content_id == content_id).order_by(MediaAsset.id)
+        )
+    )
+
+
+@router.get("/media-assets/{asset_id}/file", response_model=None)
+def download_asset(
+    db: DbSession, _: CurrentUser, asset_id: int, download: bool = False
+) -> Response:
+    """Stream a stored file (rendered video, thumbnail, subtitles) for preview."""
+    asset = db.get(MediaAsset, asset_id)
+    if asset is None or asset.asset_type.value == "licence_evidence":
+        raise NotFoundError("Media asset not found")
+    storage = get_storage()
+    name = asset.storage_key.rsplit("/", 1)[-1]
+    disposition = "attachment" if download else "inline"
+    headers = {
+        "Content-Disposition": f'{disposition}; filename="{name}"',
+        "Content-Security-Policy": "default-src 'none'; media-src 'self'; img-src 'self'",
+        "Cache-Control": "private, max-age=300",
+    }
+    if isinstance(storage, LocalStorage):
+        with storage.local_path(asset.storage_key) as path:
+            return FileResponse(path, media_type=asset.mime_type, headers=headers)
+    return Response(storage.get(asset.storage_key), media_type=asset.mime_type, headers=headers)

@@ -9,6 +9,7 @@ from app.models.enums import (
     ContentCategory,
     ContentStatus,
     FactCheckVerdict,
+    MediaAssetType,
     ScriptStatus,
     VideoFormat,
 )
@@ -107,3 +108,21 @@ class NarrationSettings(BaseModel):
     narration_voice: str | None = Field(default=None, max_length=64)
     narration_style: str | None = Field(default=None, max_length=64)
     narration_speed: float | None = Field(default=None, ge=0.5, le=2.0)
+
+
+class MediaAssetRead(ORMModel):
+    id: int
+    content_id: int | None
+    source_video_id: int | None
+    asset_type: MediaAssetType
+    format: VideoFormat | None
+    storage_key: str
+    mime_type: str
+    size_bytes: int
+    sha256: str
+    duration_seconds: float | None
+    width: int | None
+    height: int | None
+    origin: str | None
+    asset_metadata: dict[str, Any]
+    created_at: datetime

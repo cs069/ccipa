@@ -65,4 +65,9 @@ celery_app.conf.beat_schedule = {
         "task": "ccipa.production.fact_check",
         "schedule": crontab(hour=10, minute=0),
     },
+    # Also every 30 minutes until 21:00, so scripts approved during the day get rendered.
+    "render-videos-1100": {
+        "task": "ccipa.media.render",
+        "schedule": crontab(hour="11-21", minute="0,30"),
+    },
 }
