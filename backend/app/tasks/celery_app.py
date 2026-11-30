@@ -15,7 +15,11 @@ from app.core.config import get_settings
 settings = get_settings()
 broker = settings.celery_broker_url or settings.redis_url or "memory://"
 
-celery_app = Celery("ccipa", broker=broker, include=["app.tasks.discovery", "app.tasks.rights"])
+celery_app = Celery(
+    "ccipa",
+    broker=broker,
+    include=["app.tasks.discovery", "app.tasks.rights", "app.tasks.production"],
+)
 celery_app.conf.update(
     timezone=settings.timezone,
     enable_utc=True,
@@ -52,5 +56,13 @@ celery_app.conf.beat_schedule = {
     "rights-precheck-and-select-0800": {
         "task": "ccipa.discovery.rights_and_select",
         "schedule": crontab(hour=8, minute=0),
+    },
+    "prepare-content-and-scripts-0900": {
+        "task": "ccipa.production.prepare",
+        "schedule": crontab(hour=9, minute=0),
+    },
+    "fact-check-scripts-1000": {
+        "task": "ccipa.production.fact_check",
+        "schedule": crontab(hour=10, minute=0),
     },
 }

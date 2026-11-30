@@ -82,12 +82,31 @@ class Settings(BaseSettings):
     max_video_age_days: int = Field(default=365, ge=1)
 
     # --- AI provider ----------------------------------------------------------
-    # "none" disables AI analysis: new videos wait in DISCOVERED until configured.
-    ai_provider: Literal["none", "openai"] = "none"
+    # "none" disables AI: videos wait until configured.
+    # "demo" is an offline stand-in for local testing only: its output is clearly marked,
+    # it is refused in production, and demo content can never be published.
+    ai_provider: Literal["none", "openai", "demo"] = "none"
     openai_api_key: str | None = None
     openai_model: str | None = None  # must be set explicitly when ai_provider=openai
     openai_base_url: str | None = None
     openai_timeout_seconds: float = Field(default=60.0, gt=0)
+    openai_transcribe_model: str = "whisper-1"
+    # Use the Responses API web-search tool so fact-checks cite real, current sources.
+    openai_fact_check_web_search: bool = True
+    openai_web_search_tool: str = "web_search"
+
+    # --- Production (Phase 5/6) ---------------------------------------------------
+    # A person approves each script before narration. Set false for fully automatic runs.
+    require_script_review: bool = True
+    media_max_bytes: int = Field(default=2 * 1024 * 1024 * 1024, ge=1024 * 1024)
+    media_fetch_timeout_seconds: float = Field(default=300.0, gt=0)
+    short_target_seconds: int = Field(default=50, ge=15, le=60)
+    long_target_minutes: int = Field(default=6, ge=2, le=20)
+    # Reject scripts whose word 5-gram containment against the translated source exceeds this.
+    max_source_similarity: float = Field(default=0.2, ge=0, le=1)
+    min_supported_claims: int = Field(default=2, ge=1)
+    ffmpeg_path: str | None = None  # default: bundled imageio-ffmpeg binary, then PATH
+    channel_name: str = "CCIPA Explains"
 
     # --- Celery ---------------------------------------------------------------
     # Defaults to REDIS_URL when unset.
@@ -125,6 +144,8 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "OPENAI_API_KEY and OPENAI_MODEL are required for ai_provider=openai"
                 )
+            if self.ai_provider == "demo":
+                raise ValueError("AI_PROVIDER=demo is for local testing only")
             if self.database_url.startswith("sqlite"):
                 raise ValueError("SQLite is for local trials only; use PostgreSQL in production")
             if "*" in self.trusted_hosts:

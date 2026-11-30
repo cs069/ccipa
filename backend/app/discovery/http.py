@@ -156,6 +156,66 @@ class SafeFetcher:
                     raise FetchError(f"Network error fetching {current}: {exc}") from exc
             raise FetchError(f"Too many redirects fetching {url}", permanent=True)
 
+    def probe(self, url: str) -> int:
+        """Return the final HTTP status of a URL (following safe redirects) without reading
+        the body. Used to confirm fact-check references actually exist."""
+        timeout = httpx.Timeout(self.timeout, connect=min(self.timeout, 10.0))
+        with httpx.Client(
+            transport=self.transport, timeout=timeout, follow_redirects=False, trust_env=False
+        ) as client:
+            current = url
+            for _hop in range(self.max_redirects + 1):
+                self._check_target(current)
+                try:
+                    with client.stream(
+                        "GET", current, headers={"User-Agent": self.user_agent}
+                    ) as resp:
+                        if resp.status_code in (301, 302, 303, 307, 308):
+                            current = urljoin(current, resp.headers.get("location", ""))
+                            continue
+                        return resp.status_code
+                except httpx.HTTPError as exc:
+                    raise FetchError(f"Network error probing {current}: {exc}") from exc
+            raise FetchError("Too many redirects", permanent=True)
+
+    def download_to_file(
+        self, url: str, path: str, max_bytes: int, headers: dict[str, str] | None = None
+    ) -> int:
+        """Stream a (large) file to disk with a hard size cap. Returns bytes written."""
+        timeout = httpx.Timeout(get_settings().media_fetch_timeout_seconds, connect=10.0)
+        with httpx.Client(
+            transport=self.transport, timeout=timeout, follow_redirects=False, trust_env=False
+        ) as client:
+            current = url
+            for _hop in range(self.max_redirects + 1):
+                self._check_target(current)
+                try:
+                    with client.stream(
+                        "GET", current, headers={"User-Agent": self.user_agent, **(headers or {})}
+                    ) as resp:
+                        if resp.status_code in (301, 302, 303, 307, 308):
+                            current = urljoin(current, resp.headers.get("location", ""))
+                            continue
+                        if resp.status_code >= 400:
+                            raise FetchError(
+                                f"HTTP {resp.status_code} downloading media",
+                                permanent=resp.status_code in (401, 403, 404, 410),
+                                status=resp.status_code,
+                            )
+                        total = 0
+                        with open(path, "wb") as fh:
+                            for chunk in resp.iter_bytes():
+                                total += len(chunk)
+                                if total > max_bytes:
+                                    raise FetchError(
+                                        f"Media larger than {max_bytes} bytes", permanent=True
+                                    )
+                                fh.write(chunk)
+                        return total
+                except httpx.HTTPError as exc:
+                    raise FetchError(f"Network error downloading media: {exc}") from exc
+            raise FetchError("Too many redirects", permanent=True)
+
     def _read_capped(self, resp: httpx.Response) -> bytes:
         declared = resp.headers.get("content-length")
         if declared and declared.isdigit() and int(declared) > self.max_bytes:

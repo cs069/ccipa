@@ -56,6 +56,7 @@ class ApiConfigBase(_StrictConfig):
             "duration_seconds",
             "thumbnail_url",
             "creator_id",
+            "media_url",
         }
         unknown = set(v) - allowed
         if unknown:

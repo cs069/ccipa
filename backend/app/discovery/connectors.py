@@ -159,6 +159,13 @@ def parse_rss(body: bytes, max_items: int) -> ParseOutcome:
         thumb = None
         if entry.get("media_thumbnail"):
             thumb = entry["media_thumbnail"][0].get("url")
+        media_url = None
+        for enc in entry.get("enclosures") or []:
+            if str(enc.get("type", "")).startswith(("video/", "audio/")):
+                media_url = enc.get("href")
+                break
+        if media_url is None and entry.get("media_content"):
+            media_url = entry["media_content"][0].get("url")
         raw = {
             "external_id": entry.get("id") or entry.get("guid") or entry.get("link"),
             "url": entry.get("link"),
@@ -168,6 +175,8 @@ def parse_rss(body: bytes, max_items: int) -> ParseOutcome:
             "duration_seconds": duration,
             "thumbnail_url": thumb,
         }
+        if _safe_url(media_url):
+            raw["extra"] = {"media_url": media_url}
         item = _make_item(raw, skipped)
         if item:
             items.append(item)
@@ -183,6 +192,7 @@ DEFAULT_FIELDS = {
     "duration_seconds": "duration",
     "thumbnail_url": "thumbnail",
     "creator_id": "creator_id",
+    "media_url": "media_url",
 }
 
 
@@ -213,8 +223,14 @@ def parse_json(body: bytes, config: dict[str, Any]) -> ParseOutcome:
             continue
         raw = {ours: obj.get(theirs) for ours, theirs in fields.items()}
         partner_creator = raw.pop("creator_id", None)
+        media_url = raw.pop("media_url", None)
+        extra: dict[str, Any] = {}
         if partner_creator is not None:
-            raw["extra"] = {"partner_creator_ref": str(partner_creator)[:200]}
+            extra["partner_creator_ref"] = str(partner_creator)[:200]
+        if _safe_url(media_url):
+            extra["media_url"] = media_url
+        if extra:
+            raw["extra"] = extra
         item = _make_item(raw, skipped)
         if item:
             items.append(item)

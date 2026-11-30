@@ -68,15 +68,20 @@ Work resumes from the first unchecked item. Working code is never replaced by st
 - [x] `POST /rights/evaluate`, `GET /rights/checks`, `/complaints/*` endpoints
 - [x] 227 tests passing
 
-## Phase 5 – AI translation, research, script generation
+## Phase 5 – AI translation, research, script generation ✅
 
-- [ ] AI provider interface (OpenAI implementation, structured outputs)
-- [ ] Whisper transcription of permitted source audio
-- [ ] Translation, fact extraction, inaccurate-claim flags
-- [ ] Fact-check with references; reject unsupported/misleading claims
-- [ ] Original script generation (hook/body/conclusion), source-similarity guard
-- [ ] Human review step option before narration
-- [ ] Tests with fake provider
+- [x] Content-AI interface: OpenAI (Whisper, strict JSON schemas, Responses API web search) and an offline DEMO provider (content marked demo, never publishable). OpenAI not yet verified against the live API.
+- [x] Licensed source media only: partner-feed media URL (SSRF-safe, size-capped) or manual upload (`POST /source-videos/{id}/media`, streamed, validated with FFmpeg)
+- [x] Transcription of permitted source audio in 10-minute chunks (bundled FFmpeg)
+- [x] Translation, key-fact extraction, questionable claims flagged and excluded from scripts
+- [x] Original SHORT and LONG scripts (hook, body, conclusion, scene plan, description with attribution, tags)
+- [x] Similarity guard (5-gram containment vs. translation; regenerate once, then fail)
+- [x] Fact-check every script claim with references; CCIPA itself checks each URL is reachable and scores the publisher; unverifiable support is downgraded to UNCERTAIN
+- [x] Regenerate once avoiding failed/uncertain claims, then FACT_CHECK_FAILED
+- [x] Human review (default on): approve / reject / edit (new version, re-fact-checked); failed claims need an admin override with a reason
+- [x] Pre-production rights check before any processing; blocked rights stop production
+- [x] 09:00 prepare and 10:00 fact-check Celery stages + manual run endpoints
+- [x] Tests with a fake AI provider and mocked HTTP (real tiny FFmpeg files)
 
 ## Phase 6 – narration, rendering, thumbnails
 
