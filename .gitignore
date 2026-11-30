@@ -16,3 +16,4 @@ storage/*
 backend/*.db
 backend/*.db-*
 backend/storage/
+frontend/tsconfig.tsbuildinfo

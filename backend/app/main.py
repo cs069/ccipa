@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
 from app import __version__
 from app.api.v1 import health
@@ -51,7 +55,39 @@ def create_app() -> FastAPI:
     register_exception_handlers(app)
     app.include_router(health.router)
     app.include_router(api_router, prefix=settings.api_v1_prefix)
+    mount_dashboard(app)
     return app
+
+
+WEB_DIR = Path(__file__).parent / "web"
+
+
+def mount_dashboard(app: FastAPI) -> None:
+    """Serve the prebuilt React dashboard at /app/ (built from frontend/ into app/web)."""
+    if not (WEB_DIR / "index.html").is_file():
+        return
+
+    @app.get("/", include_in_schema=False)
+    def root() -> RedirectResponse:
+        return RedirectResponse("/app/")
+
+    @app.get("/app", include_in_schema=False)
+    def app_no_slash() -> RedirectResponse:
+        return RedirectResponse("/app/")
+
+    app.mount("/app", NoCacheIndexFiles(directory=WEB_DIR, html=True), name="dashboard")
+
+
+class NoCacheIndexFiles(StaticFiles):
+    """index.html must not be cached (asset names are hashed and change on rebuild)."""
+
+    async def get_response(self, path: str, scope):  # type: ignore[no-untyped-def]
+        response = await super().get_response(path, scope)
+        if path in ("", ".", "index.html"):
+            response.headers["Cache-Control"] = "no-cache"
+        elif path.startswith("assets/"):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
 
 
 app = create_app()

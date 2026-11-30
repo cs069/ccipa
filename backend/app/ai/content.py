@@ -401,7 +401,11 @@ class DemoContentAI:
             for i in range(n)
         ]
         return ScriptDraft(
-            title=f"[DEMO] {brief.working_title}"[:100],
+            title=(
+                brief.working_title
+                if brief.working_title.startswith("[DEMO]")
+                else f"[DEMO] {brief.working_title}"
+            )[:100],
             hook=scenes[0].narration,
             body=" ".join(s.narration for s in scenes[1:-1]),
             conclusion=scenes[-1].narration,

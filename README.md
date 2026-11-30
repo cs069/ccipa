@@ -5,7 +5,7 @@ produces original English adaptations (script, narration, subtitles, thumbnails,
 renders) and publishes them to a YouTube channel and a Facebook Page through official APIs.
 Rights compliance, factual accuracy and security take priority over the daily volume target.
 
-> **Status: Phase 7 of 10 complete.** Authentication and roles; creators, sources, licences;
+> **Status: Phase 8 of 10 complete.** Authentication and roles; creators, sources, licences;
 > daily discovery; the rights engine with complaints and takedowns; and content production
 > (transcription, translation, original scripts, fact-checking, human review, narration and
 > rendering) and YouTube / Facebook publishing are working and tested (live platform APIs
@@ -188,6 +188,14 @@ thumbnails. Preview with `GET /api/v1/content/{id}/assets` and
 
 `PUBLISHING_MODE=sandbox` replaces both platforms with an offline stand-in (create accounts
 with `POST /api/v1/platform-accounts/sandbox`), so the flow can be tried without any account.
+
+## Dashboard and analytics (Phase 8)
+
+Open **http://localhost:8000/** (redirects to `/app/`) and sign in. The 13 pages cover
+discovery, creators, sources, licences, rights checks, complaints, content review, videos,
+publishing, channels, analytics and admin; see [`frontend/README.md`](frontend/README.md).
+Analytics are collected daily at 23:30 from the YouTube Analytics API and Facebook video
+insights (`POST /api/v1/analytics/collect` to run now); reports export to CSV.
 
 ## Compliance principles
 

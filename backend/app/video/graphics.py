@@ -78,7 +78,19 @@ def drawable(text: str) -> str:
 
 
 def wrap(draw: ImageDraw.ImageDraw, text: str, fnt, max_width: int, max_lines: int) -> list[str]:
-    words = text.split()
+    words: list[str] = []
+    for word in text.split():
+        if draw.textlength(word, font=fnt) <= max_width:
+            words.append(word)
+            continue
+        piece = ""
+        for ch in word:  # break unspaced text (e.g. Chinese) by character
+            if piece and draw.textlength(piece + ch, font=fnt) > max_width:
+                words.append(piece)
+                piece = ""
+            piece += ch
+        if piece:
+            words.append(piece)
     lines: list[str] = []
     current = ""
     for word in words:
@@ -151,7 +163,9 @@ def scene_frame(
     done = pad + int((w - 2 * pad) * (index + 1) / max(1, total))
     draw.rectangle([pad, bar_y, done, bar_y + max(2, unit // 160)], fill=accent)
     # Heading.
-    hfont = font(unit // 16)
+    heading, visual = drawable(heading), drawable(visual)
+    caption = drawable(caption) if caption else caption
+    hfont = font(unit // 16, cjk=has_cjk(heading))
     y = bar_y + unit // 18
     for line in wrap(draw, heading, hfont, w - 2 * pad, 2):
         draw.text((pad, y), line, font=hfont, fill="white")
@@ -177,7 +191,7 @@ def scene_frame(
         font=nf,
         fill=_rgb(s.brand_primary_color),
     )
-    vfont = font(unit // 20)
+    vfont = font(unit // 20, cjk=has_cjk(visual))
     vy = cy + r + unit // 30
     for line in wrap(draw, visual, vfont, w - 2 * pad - unit // 15, 6):
         if vy > card_bottom - unit // 15:
@@ -186,7 +200,7 @@ def scene_frame(
         vy += int(unit / 20 * 1.3)
     # Burned-in caption.
     if caption:
-        cfont = font(unit // 17)
+        cfont = font(unit // 17, cjk=has_cjk(caption))
         lines = wrap(draw, caption, cfont, w - 2 * pad - unit // 20, 3)
         line_h = int(unit / 17 * 1.3)
         box_h = line_h * len(lines) + unit // 25
@@ -246,7 +260,8 @@ def thumbnail(w: int, h: int, *, title: str, demo: bool) -> Image.Image:
     pad = unit // 14
     accent = _rgb(s.brand_accent_color)
     draw.rectangle([0, h - unit // 10, w, h], fill=accent)
-    tfont = font(unit // 7)
+    title = drawable(title)
+    tfont = font(unit // 7, cjk=has_cjk(title))
     lines = wrap(draw, title.upper(), tfont, w - 2 * pad, 4)
     line_h = int(unit / 7 * 1.12)
     y = (h - line_h * len(lines)) // 2 - unit // 20

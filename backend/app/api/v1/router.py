@@ -4,6 +4,7 @@ from app.api.v1 import (
     auth,
     content,
     creators,
+    dashboard,
     discovery,
     licences,
     publishing,
@@ -24,3 +25,4 @@ api_router.include_router(discovery.router)
 api_router.include_router(rights.router)
 api_router.include_router(content.router)
 api_router.include_router(publishing.router)
+api_router.include_router(dashboard.router)

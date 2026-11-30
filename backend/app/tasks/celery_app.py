@@ -23,6 +23,7 @@ celery_app = Celery(
         "app.tasks.rights",
         "app.tasks.production",
         "app.tasks.publishing",
+        "app.tasks.analytics",
     ],
 )
 celery_app.conf.update(
@@ -83,5 +84,9 @@ celery_app.conf.beat_schedule = {
     "recover-stuck-uploads-hourly": {
         "task": "ccipa.publishing.recover_stuck",
         "schedule": crontab(minute=40),
+    },
+    "collect-analytics-2330": {
+        "task": "ccipa.analytics.collect",
+        "schedule": crontab(hour=23, minute=30),
     },
 }

@@ -49,6 +49,14 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         return response
 
 
+# The dashboard is a static, same-origin SPA: no inline scripts or styles, no third parties.
+DASHBOARD_CSP = (
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; "
+    "media-src 'self' blob:; connect-src 'self'; font-src 'self'; object-src 'none'; "
+    "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+)
+
+
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         response = await call_next(request)
@@ -58,7 +66,10 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         h.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         h.setdefault("Cross-Origin-Opener-Policy", "same-origin")
-        if not request.url.path.startswith(("/docs", "/redoc")):
+        path = request.url.path
+        if path == "/app" or path.startswith("/app/"):
+            h.setdefault("Content-Security-Policy", DASHBOARD_CSP)
+        elif not path.startswith(("/docs", "/redoc")):
             h.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
         if get_settings().is_production:
             h.setdefault("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
@@ -91,7 +102,7 @@ class BodySizeLimitMiddleware(BaseHTTPMiddleware):
 
 class ApiRateLimitMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        if request.url.path.startswith("/health"):
+        if request.url.path.startswith(("/health", "/app/")):
             return await call_next(request)
         limit = get_settings().api_rate_limit_per_minute
         ip = client_ip(request)
