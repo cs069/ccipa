@@ -114,9 +114,11 @@ def _init_db(_: argparse.Namespace) -> int:
     from app.core.config import get_settings
 
     if is_sqlite(get_settings().database_url):
-        from app.models import Base
+        from app.devsetup import sqlite_sync_schema
 
-        Base.metadata.create_all(get_engine())
+        added = sqlite_sync_schema(get_engine())
+        if added:
+            print("Added new columns: " + ", ".join(added))
         print("SQLite tables ready")
     else:
         from alembic import command
@@ -151,6 +153,23 @@ def _ensure_admin(_: argparse.Namespace) -> int:
     return 1
 
 
+def _discover(args: argparse.Namespace) -> int:
+    import json
+
+    from app.discovery import pipeline
+
+    fns = {
+        "scan": pipeline.stage_scan,
+        "analyse": pipeline.stage_analyse,
+        "select": pipeline.stage_rights_and_select,
+        "all": pipeline.run_all,
+    }
+    with session_scope() as db:
+        result = fns[args.stage](db)
+    print(json.dumps(result, indent=2, default=str, ensure_ascii=False))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="ccipa")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -174,6 +193,10 @@ def main(argv: list[str] | None = None) -> int:
         help="create the PostgreSQL database if the server is up but it is missing",
     )
     p.set_defaults(func=_check_db)
+    p = sub.add_parser("discover", help="Run the discovery pipeline now (no Celery needed)")
+    p.add_argument("--stage", choices=["scan", "analyse", "select", "all"], default="all")
+    p.set_defaults(func=_discover)
+
     sub.add_parser("init-db", help="Create or migrate tables").set_defaults(func=_init_db)
     sub.add_parser("ensure-admin", help="Create an admin if none exists").set_defaults(
         func=_ensure_admin

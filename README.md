@@ -5,8 +5,9 @@ produces original English adaptations (script, narration, subtitles, thumbnails,
 renders) and publishes them to a YouTube channel and a Facebook Page through official APIs.
 Rights compliance, factual accuracy and security take priority over the daily volume target.
 
-> **Status: Phase 2 of 10 complete.** Database schema, FastAPI app, authentication and roles,
-> plus creator, source, licence and manual video management are working and tested. See
+> **Status: Phase 3 of 10 complete.** Authentication and roles; creator, source, licence and
+> manual video management; and the daily discovery pipeline (scan, translate/score, rights
+> pre-check, select ≤ 5) are working and tested. See
 > [`docs/DEVELOPMENT_CHECKLIST.md`](docs/DEVELOPMENT_CHECKLIST.md) for what's next, and
 > [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the design.
 
@@ -124,10 +125,31 @@ commented list. The important ones now:
 | POST/GET | `/api/v1/licences/{id}/evidence` | rights manager |
 | POST | `/api/v1/licences/{id}/verify` · `/block` · `/reopen` · `/revoke` | rights manager |
 
+| POST | `/api/v1/sources/{id}/scan` (scan one source now) | editor |
+| POST | `/api/v1/discovery/run/{scan\|analyse\|select\|all}` | admin |
+| GET | `/api/v1/discovery/today` (today's selection, status counts) | any user |
+
 Admins can do everything. Licence status can only change through the action endpoints; new
 licences always start `PENDING`.
 
 Roles: `admin`, `rights_manager`, `editor`, `viewer`.
+
+## Daily discovery (Phase 3)
+
+| Time (Asia/Kolkata) | Stage | What it does |
+|---|---|---|
+| 06:00 | scan | Fetches every active RSS / creator-API / partner-feed source, stores new videos, skips known ones, flags reposts as duplicates |
+| 07:00 | analyse | Translates titles/descriptions, assigns a category and educational score, rejects off-topic, political, sensational, stale or low-reliability items |
+| 08:00 | rights + select | Marks videos ELIGIBLE only with a verified, valid licence granting translation, editing, derivative works and a platform; then selects at most 5 per day |
+
+* With Docker Compose, the `worker` and `beat` services run this automatically.
+* Without Celery (e.g. the one-click local run), trigger stages yourself:
+  `POST /api/v1/discovery/run/all` in the docs page, or `python -m app.cli discover`.
+* Analysis needs an AI provider: set `AI_PROVIDER=openai`, `OPENAI_API_KEY` and `OPENAI_MODEL`.
+  Until then new videos wait in `discovered`. The OpenAI integration has **not yet been
+  tested against the live API**.
+* The fetcher only uses each source's normal, authorised endpoint: it never logs in, solves
+  CAPTCHAs or retries around a 401/403/429. Hosts resolving to private addresses are refused.
 
 ## Compliance principles
 

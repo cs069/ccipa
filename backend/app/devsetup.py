@@ -42,3 +42,35 @@ def postgres_url(user: str, password: str, host: str, port: int, db: str) -> str
     from urllib.parse import quote
 
     return f"postgresql+psycopg://{quote(user, safe='')}:{quote(password, safe='')}@{host}:{port}/{quote(db, safe='')}"
+
+
+def sqlite_sync_schema(engine) -> list[str]:  # type: ignore[no-untyped-def]
+    """Create missing tables and add missing *nullable* columns on a SQLite trial database.
+
+    SQLite trial databases are not managed by Alembic. New phases only add nullable columns
+    there, which SQLite supports with ALTER TABLE ADD COLUMN. Anything else must be handled by
+    recreating the trial database (delete backend/ccipa-dev.db).
+    """
+    from sqlalchemy import inspect
+    from sqlalchemy.schema import CreateColumn
+
+    from app.models import Base
+
+    Base.metadata.create_all(engine)
+    added: list[str] = []
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            existing = {c["name"] for c in insp.get_columns(table.name)}
+            for column in table.columns:
+                if column.name in existing:
+                    continue
+                if not column.nullable and column.server_default is None:
+                    raise RuntimeError(
+                        f"Cannot add required column {table.name}.{column.name} to the trial "
+                        "database; delete backend/ccipa-dev.db and run the launcher again."
+                    )
+                ddl = CreateColumn(column).compile(dialect=engine.dialect)
+                conn.exec_driver_sql(f'ALTER TABLE "{table.name}" ADD COLUMN {ddl}')
+                added.append(f"{table.name}.{column.name}")
+    return added
