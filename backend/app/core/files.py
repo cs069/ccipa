@@ -58,3 +58,28 @@ def validate_evidence(data: bytes, max_bytes: int) -> DetectedType:
             "Unsupported file type; upload PDF, PNG, JPEG or plain text/e-mail"
         )
     return kind
+
+
+def detect_media(head: bytes) -> str | None:
+    """Recognise common audio/video containers from their first bytes.
+
+    Text-based "media" (HLS/DASH playlists, ffconcat lists, SDP) is rejected on purpose:
+    those formats make FFmpeg open other files or URLs.
+    """
+    if len(head) >= 12 and head[4:8] == b"ftyp":
+        return "mp4"  # MP4 / MOV / M4A / 3GP
+    if head.startswith(b"\x1a\x45\xdf\xa3"):
+        return "matroska"  # MKV / WebM
+    if head.startswith(b"RIFF") and head[8:12] in (b"WAVE", b"AVI "):
+        return "riff"
+    if head.startswith(b"ID3") or (len(head) > 1 and head[0] == 0xFF and head[1] & 0xE0 == 0xE0):
+        return "mpeg-audio"  # MP3 / ADTS AAC
+    if head.startswith(b"OggS"):
+        return "ogg"
+    if head.startswith(b"fLaC"):
+        return "flac"
+    if head.startswith(b"FLV"):
+        return "flv"
+    if len(head) > 188 and head[0] == 0x47 and head[188] == 0x47:
+        return "mpeg-ts"
+    return None

@@ -47,10 +47,15 @@ _DURATION = re.compile(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)")
 _STREAM = re.compile(r"Stream #\d+:\d+.*?: (Video|Audio):")
 
 
+# Untrusted inputs may only be read as plain local files: no network protocols, no playlists
+# pointing elsewhere (prevents SSRF / local file disclosure through crafted media).
+SAFE_INPUT = ["-protocol_whitelist", "file"]
+
+
 def probe(path: str) -> dict[str, object]:
     """Duration (seconds) and which stream kinds a media file has, via `ffmpeg -i`."""
     proc = subprocess.run(
-        [ffmpeg_exe(), "-hide_banner", "-nostdin", "-i", path],
+        [ffmpeg_exe(), "-hide_banner", "-nostdin", *SAFE_INPUT, "-i", path],
         capture_output=True,
         text=True,
         timeout=120,
@@ -76,6 +81,7 @@ def extract_audio_chunks(src: str, out_dir: str, chunk_seconds: int = 600) -> li
     pattern = f"{out_dir}/chunk_%03d.mp3"
     run(
         [
+            *SAFE_INPUT,
             "-i",
             src,
             "-vn",

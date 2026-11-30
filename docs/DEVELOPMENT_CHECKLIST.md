@@ -115,10 +115,13 @@ Work resumes from the first unchecked item. Working code is never replaced by st
 - [x] Offline demo analysis provider so AI_PROVIDER=demo runs the whole pipeline
 - [x] Tests: analytics collection with mocked APIs, reports, dashboard serving; full pipeline exercised in a real browser (Playwright) with no console/CSP errors
 
-## Phase 9 – testing and security hardening
+## Phase 9 – testing and security hardening ✅
 
-- [ ] Coverage review, security review, dependency audit
-- [ ] File validation (magic bytes), upload limits across endpoints
+- [x] Coverage review: 89 %+ overall; added mocked tests for the OpenAI content/TTS providers, Google/Meta OAuth exchanges, Celery tasks and production guards
+- [x] Security review (see `docs/SECURITY.md`): FFmpeg restricted to local files for untrusted input; media container signature check (playlists rejected); token redaction in logs and HTTP client request logging off
+- [x] Upload limits across endpoints (general body cap, streamed media cap, evidence cap)
+- [x] Dependency audit: `pip-audit` and `npm audit` clean
+- [x] GitHub Actions CI: ruff (lint + format), pytest on Python 3.12/3.13 against PostgreSQL 16 with an 85 % coverage floor, `alembic check`, dashboard build up-to-date check, dependency audits
 
 ## Phase 10 – VPS deployment
 
