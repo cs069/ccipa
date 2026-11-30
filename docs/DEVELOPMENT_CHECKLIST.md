@@ -106,11 +106,14 @@ Work resumes from the first unchecked item. Working code is never replaced by st
 - [x] Offline sandbox mode (PUBLISHING_MODE=sandbox) for testing the whole flow locally
 - [x] Tests with httpx MockTransport (no live calls). Live APIs not yet verified: test with private uploads on your own channel/Page first.
 
-## Phase 8 – dashboard and analytics
+## Phase 8 – dashboard and analytics ✅
 
-- [ ] React + TS + Tailwind dashboard, 13 pages per spec
-- [ ] YouTube Analytics API + Meta Insights collection, daily/monthly reports
-- [ ] Tests: analytics collection
+- [x] React 19 + TS + Tailwind 4 dashboard with 13 pages (see `frontend/README.md`), served by FastAPI at `/app/` from committed build output (no Node needed to run)
+- [x] Strict CSP for the dashboard (no inline script/style, same-origin only); authenticated blob previews of videos and thumbnails
+- [x] YouTube Analytics API + Facebook video insights collection (23:30, refreshes the last 3 days); sandbox synthetic metrics
+- [x] Overview, summary, daily and monthly reports with CSV export (formula-injection safe); audit-log API
+- [x] Offline demo analysis provider so AI_PROVIDER=demo runs the whole pipeline
+- [x] Tests: analytics collection with mocked APIs, reports, dashboard serving; full pipeline exercised in a real browser (Playwright) with no console/CSP errors
 
 ## Phase 9 – testing and security hardening
 

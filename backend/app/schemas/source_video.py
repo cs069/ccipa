@@ -32,8 +32,10 @@ class SourceVideoCreate(ORMModel):
     published_at: datetime | None = None
     thumbnail_url: str | None = Field(default=None, max_length=2048)
     category: ContentCategory | None = None
+    # Direct link to the licensed file supplied by the creator (optional; or upload it later).
+    media_url: str | None = Field(default=None, max_length=2048)
 
-    @field_validator("url", "thumbnail_url")
+    @field_validator("url", "thumbnail_url", "media_url")
     @classmethod
     def _v_url(cls, v: str | None) -> str | None:
         return _url(v)

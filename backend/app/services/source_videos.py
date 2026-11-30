@@ -62,7 +62,10 @@ def ingest(db: Session, source: Source, data: dict[str, Any], origin: str) -> So
     """
     fingerprint = content_fingerprint(data["title_original"])
     data = {**data, "category": data.get("category") or source.default_category}
+    media_url = data.pop("media_url", None)
     raw = {"registered": origin, **data.pop("raw_metadata", {})}
+    if media_url:
+        raw["media_url"] = media_url
     video = SourceVideo(
         **data,
         source_id=source.id,

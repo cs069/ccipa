@@ -162,9 +162,29 @@ def set_analysis_provider(provider: AnalysisProvider | None) -> None:
     _override = provider
 
 
+class DemoAnalysisProvider:
+    """Offline stand-in for local trials (AI_PROVIDER=demo). It does not judge content: every
+    video gets a neutral category and a passing score, marked DEMO in its rationale. Rights
+    checks still apply in full."""
+
+    def analyse_video(self, title: str, description: str | None, language: str) -> VideoAnalysis:
+        return VideoAnalysis(
+            title_en=f"[DEMO] {title}"[:500],
+            description_en=f"[DEMO translation] {description}" if description else None,
+            category=ContentCategory.EDUCATIONAL_DISCOVERIES,
+            educational_score=0.8,
+            flags=[],
+            rationale="DEMO analysis: no AI model was used.",
+            model="demo",
+        )
+
+
 def get_analysis_provider() -> AnalysisProvider | None:
     if _override is not None:
         return _override
-    if get_settings().ai_provider == "openai":
+    mode = get_settings().ai_provider
+    if mode == "openai":
         return OpenAIProvider()
+    if mode == "demo":
+        return DemoAnalysisProvider()
     return None
