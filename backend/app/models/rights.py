@@ -6,18 +6,17 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
-    DateTime,
     ForeignKey,
     Index,
     String,
     Text,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, IdMixin, TimestampMixin
 from app.models.enums import Platform, RightsCheckContext, RightsStatus, db_enum
+from app.models.types import JSONType, TZDateTime
 
 if TYPE_CHECKING:
     from app.models.creator import Creator
@@ -47,8 +46,8 @@ class Licence(IdMixin, TimestampMixin, Base):
     status: Mapped[RightsStatus] = mapped_column(
         db_enum(RightsStatus, "rights_status"), nullable=False, default=RightsStatus.PENDING
     )
-    valid_from: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    valid_from: Mapped[datetime] = mapped_column(TZDateTime(), nullable=False)
+    expires_at: Mapped[datetime | None] = mapped_column(TZDateTime())
 
     allow_commercial_use: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     allow_translation: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
@@ -57,8 +56,8 @@ class Licence(IdMixin, TimestampMixin, Base):
     allow_youtube: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     allow_facebook: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     # ISO-3166 alpha-2 codes, or ["WORLDWIDE"]. Empty list = no territory granted.
-    territories_allowed: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
-    territories_excluded: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    territories_allowed: Mapped[list[str]] = mapped_column(JSONType, nullable=False, default=list)
+    territories_excluded: Mapped[list[str]] = mapped_column(JSONType, nullable=False, default=list)
     music_cleared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     third_party_footage_cleared: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False
@@ -72,8 +71,8 @@ class Licence(IdMixin, TimestampMixin, Base):
     evidence_notes: Mapped[str | None] = mapped_column(Text)
 
     verified_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
-    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    verified_at: Mapped[datetime | None] = mapped_column(TZDateTime())
+    revoked_at: Mapped[datetime | None] = mapped_column(TZDateTime())
     revoked_reason: Mapped[str | None] = mapped_column(Text)
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
@@ -110,12 +109,12 @@ class RightsCheck(IdMixin, Base):
         db_enum(RightsStatus, "rights_status"), nullable=False
     )
     # {"creator_permission": {"passed": true, "detail": "..."}, ...}
-    results: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
-    reasons: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    results: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False, default=dict)
+    reasons: Mapped[list[str]] = mapped_column(JSONType, nullable=False, default=list)
     engine_version: Mapped[str] = mapped_column(String(32), nullable=False)
     checked_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     checked_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
+        TZDateTime(), server_default=func.now(), nullable=False
     )
 
     __table_args__ = (

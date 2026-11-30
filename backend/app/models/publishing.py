@@ -8,7 +8,6 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Date,
-    DateTime,
     Float,
     ForeignKey,
     Index,
@@ -19,7 +18,6 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.crypto import EncryptedText
@@ -32,6 +30,7 @@ from app.models.enums import (
     PublishTarget,
     db_enum,
 )
+from app.models.types import JSONType, TZDateTime
 
 
 class PlatformAccount(IdMixin, TimestampMixin, Base):
@@ -45,8 +44,8 @@ class PlatformAccount(IdMixin, TimestampMixin, Base):
     # Encrypted at rest with Fernet (see app.core.crypto). Never returned by the API.
     access_token: Mapped[str | None] = mapped_column(EncryptedText)
     refresh_token: Mapped[str | None] = mapped_column(EncryptedText)
-    token_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    scopes: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    token_expires_at: Mapped[datetime | None] = mapped_column(TZDateTime())
+    scopes: Mapped[list[str]] = mapped_column(JSONType, nullable=False, default=list)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     # Must be explicitly enabled (and the global switch on) before anything goes public.
     public_publishing_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
@@ -84,11 +83,11 @@ class PublishingJob(IdMixin, TimestampMixin, Base):
     subtitle_id: Mapped[int | None] = mapped_column(ForeignKey("subtitles.id", ondelete="SET NULL"))
     title: Mapped[str] = mapped_column(String(300), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    tags: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    tags: Mapped[list[str]] = mapped_column(JSONType, nullable=False, default=list)
     privacy_status: Mapped[PrivacyStatus] = mapped_column(
         db_enum(PrivacyStatus, "privacy_status"), nullable=False, default=PrivacyStatus.PRIVATE
     )
-    scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    scheduled_at: Mapped[datetime | None] = mapped_column(TZDateTime())
     status: Mapped[PublishingJobStatus] = mapped_column(
         db_enum(PublishingJobStatus, "publishing_job_status"),
         nullable=False,
@@ -96,14 +95,14 @@ class PublishingJob(IdMixin, TimestampMixin, Base):
     )
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
-    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    next_attempt_at: Mapped[datetime | None] = mapped_column(TZDateTime())
     # Resumable-upload session URI (YouTube) / upload session id (Meta), to resume after crashes.
     upload_session_uri: Mapped[str | None] = mapped_column(Text)
     external_video_id: Mapped[str | None] = mapped_column(String(255))
     publication_url: Mapped[str | None] = mapped_column(String(2048))
     last_error_code: Mapped[str | None] = mapped_column(String(100))
     last_error: Mapped[str | None] = mapped_column(Text)
-    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    published_at: Mapped[datetime | None] = mapped_column(TZDateTime())
     # Stable key sent to platforms / used locally to make uploads idempotent.
     idempotency_key: Mapped[str] = mapped_column(String(64), nullable=False)
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
@@ -122,6 +121,7 @@ class PublishingJob(IdMixin, TimestampMixin, Base):
             "external_video_id",
             unique=True,
             postgresql_where=text("external_video_id IS NOT NULL"),
+            sqlite_where=text("external_video_id IS NOT NULL"),
         ),
         Index("ix_publishing_jobs_status_next", "status", "next_attempt_at"),
         Index("ix_publishing_jobs_scheduled_at", "scheduled_at"),
@@ -146,10 +146,10 @@ class PublishingResult(IdMixin, Base):
     http_status: Mapped[int | None] = mapped_column(Integer)
     error_code: Mapped[str | None] = mapped_column(String(100))
     error_message: Mapped[str | None] = mapped_column(Text)
-    response_payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
-    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    response_payload: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False, default=dict)
+    started_at: Mapped[datetime] = mapped_column(TZDateTime(), nullable=False)
     finished_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
+        TZDateTime(), server_default=func.now(), nullable=False
     )
 
     job: Mapped[PublishingJob] = relationship(back_populates="results")
@@ -177,9 +177,9 @@ class Analytics(IdMixin, Base):
     followers_gained: Mapped[int | None] = mapped_column(Integer)  # Facebook
     watch_time_minutes: Mapped[float | None] = mapped_column(Float)
     average_view_duration_seconds: Mapped[float | None] = mapped_column(Float)
-    raw_payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    raw_payload: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False, default=dict)
     collected_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
+        TZDateTime(), server_default=func.now(), nullable=False
     )
 
     __table_args__ = (

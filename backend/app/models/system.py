@@ -3,12 +3,12 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text, UniqueConstraint, func
-from sqlalchemy.dialects.postgresql import INET, JSONB
+from sqlalchemy import ForeignKey, Index, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, IdMixin
 from app.models.enums import ActorType, db_enum
+from app.models.types import InetType, JSONType, TZDateTime
 
 
 class AuditLog(IdMixin, Base):
@@ -21,12 +21,12 @@ class AuditLog(IdMixin, Base):
     action: Mapped[str] = mapped_column(String(100), nullable=False)  # e.g. auth.login_success
     entity_type: Mapped[str | None] = mapped_column(String(64))
     entity_id: Mapped[str | None] = mapped_column(String(64))
-    details: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
-    ip_address: Mapped[str | None] = mapped_column(INET)
+    details: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False, default=dict)
+    ip_address: Mapped[str | None] = mapped_column(InetType)
     user_agent: Mapped[str | None] = mapped_column(String(512))
     request_id: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
+        TZDateTime(), server_default=func.now(), nullable=False
     )
 
     __table_args__ = (
@@ -43,11 +43,11 @@ class SystemSetting(IdMixin, Base):
     __tablename__ = "system_settings"
 
     key: Mapped[str] = mapped_column(String(100), nullable=False)
-    value: Mapped[Any] = mapped_column(JSONB, nullable=False)
+    value: Mapped[Any] = mapped_column(JSONType, nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
     updated_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+        TZDateTime(), server_default=func.now(), onupdate=func.now(), nullable=False
     )
 
     __table_args__ = (UniqueConstraint("key"),)

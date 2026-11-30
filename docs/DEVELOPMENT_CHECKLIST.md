@@ -21,21 +21,28 @@ Work resumes from the first unchecked item. Working code is never replaced by st
 - [x] 40 automated tests passing; ruff lint + format clean
 - [ ] Docker image build verified (not possible in the build sandbox; verify on first VPS/dev run)
 
-## Phase 2 – creator and source management
+## Phase 2 – creator and source management  ✅ complete (2026-11-29)
 
-- [ ] Creator CRUD API (+ permission contact records), audit
-- [ ] Source CRUD API with type-specific config validation (RSS URL, creator API, partner feed, manual)
-- [ ] Licence CRUD + evidence upload (validated file types, size limits, SHA-256)
-- [ ] Manual source-video registration
-- [ ] Role checks: editors manage sources; rights managers manage licences
-- [ ] Tests: creator registration, source registration, licence CRUD, permissions
+- [x] Creator CRUD API (permission contacts, platform handle uniqueness, search, deactivate → sources deactivated)
+- [x] Source CRUD API with strict, type-specific config validation (RSS, creator API, partner feed, manual)
+- [x] Source credentials only by env-var reference, restricted to `CCIPA_SOURCE_*`; no inline secrets
+- [x] URL safety: http(s) only, no credentials, no localhost/private/link-local/metadata hosts
+- [x] Licence API: create (always PENDING), edit, evidence upload/download, verify, block, reopen, revoke
+- [x] Verification rules: evidence present, not expired, territory granted, attribution text, a platform allowed
+- [x] Changing terms or evidence of a VERIFIED licence returns it to PENDING; REVOKED/EXPIRED immutable
+- [x] Evidence validated by magic bytes (PDF/PNG/JPEG/text), size-limited, SHA-256, integrity check on read
+- [x] Local storage backend with traversal protection (S3 backend in Phase 6)
+- [x] Manual source-video registration with title fingerprint + duration-tolerance duplicate flagging
+- [x] Roles: editors manage sources/videos; editors + rights managers manage creators; only rights managers manage licences and download evidence
+- [x] Every change audited with a field-level diff
+- [x] 113 tests passing; ruff clean
 
 ## Phase 3 – discovery and duplicate detection
 
 - [ ] Celery app, queues (`default`, `media`), Beat schedule in Asia/Kolkata
 - [ ] RSS connector (feedparser, conditional GET, timeouts, size limits)
 - [ ] Creator-API / partner-feed connector interface + JSON feed implementation
-- [ ] Duplicate detection: (source, external_id), normalised-metadata fingerprint, perceptual hash
+- [ ] Duplicate detection in the scanner: reuse Phase 2 fingerprint; add perceptual hash once media is fetched
 - [ ] Title translation (via AI interface; fake in tests), categorisation, educational score
 - [ ] Daily selection ≤ `DAILY_SOURCE_SELECTION_LIMIT`, never filled with ineligible items
 - [ ] Tests: RSS discovery, duplicates, translation, daily limit

@@ -5,8 +5,8 @@ produces original English adaptations (script, narration, subtitles, thumbnails,
 renders) and publishes them to a YouTube channel and a Facebook Page through official APIs.
 Rights compliance, factual accuracy and security take priority over the daily volume target.
 
-> **Status: Phase 1 of 10 complete.** Project structure, full database schema, FastAPI app,
-> authentication and roles are working and tested. See
+> **Status: Phase 2 of 10 complete.** Database schema, FastAPI app, authentication and roles,
+> plus creator, source, licence and manual video management are working and tested. See
 > [`docs/DEVELOPMENT_CHECKLIST.md`](docs/DEVELOPMENT_CHECKLIST.md) for what's next, and
 > [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the design.
 
@@ -21,19 +21,38 @@ docs/           architecture and development checklist
 storage/        local media scratch space (git-ignored)
 ```
 
-## Quick start (local, without Docker)
+## Easiest: one-click local run (Windows, macOS, Linux)
 
-Requirements: Python 3.12, PostgreSQL 16.
+You need only Python 3.12 or newer ([python.org](https://www.python.org/downloads/); on
+Windows tick **"Add python.exe to PATH"**).
+
+* **Windows:** double-click `run-local.bat` in the `ccipa` folder.
+* **macOS / Linux:** `python3 run_local.py`
+
+The first run installs everything into `backend/.venv` and writes `backend/.env` with fresh
+secret keys. It asks where to keep data: **quick trial** (a local SQLite file, nothing to
+install) or **PostgreSQL**. It then creates the tables, asks you for the first admin
+account, starts the API and opens http://localhost:8000/docs. Later runs skip what is done.
+
+Quick-trial (SQLite) mode is for trying CCIPA on your own computer only. The application
+refuses to start with SQLite when `ENVIRONMENT=production`, and the automated tests run on
+PostgreSQL.
+
+## Quick start (local, manual, without Docker)
+
+Requirements: Python 3.12 or 3.13, PostgreSQL 16.
 
 ```bash
 cd backend
-python3.12 -m venv .venv && . .venv/bin/activate
-pip install -r requirements-dev.txt
+python3 -m venv .venv
+source .venv/bin/activate          # Windows Git Bash: source .venv/Scripts/activate
+                                   # Windows PowerShell: .venv\Scripts\Activate.ps1
+python -m pip install -r requirements-dev.txt
 
 cp ../.env.example .env          # then edit: DATABASE_URL, SECRET_KEY, TOKEN_ENCRYPTION_KEYS
 alembic upgrade head
 python -m app.cli create-admin --email you@example.com --name "Your Name"
-uvicorn app.main:app --reload
+python -m uvicorn app.main:app --reload
 ```
 
 Open http://localhost:8000/docs for the interactive API.
@@ -78,8 +97,11 @@ commented list. The important ones now:
 | `LOGIN_RATE_LIMIT_PER_MINUTE` / `API_RATE_LIMIT_PER_MINUTE` | per-IP limits |
 | `ALLOW_PUBLIC_PUBLISHING` | global kill-switch; while `false`, uploads are forced private |
 | `DAILY_SOURCE_SELECTION_LIMIT` | hard cap on daily selections (0–5) |
+| `LOCAL_STORAGE_ROOT` | where licence evidence and media are stored (local backend) |
+| `MAX_EVIDENCE_UPLOAD_BYTES` | maximum licence-evidence file size |
+| `CCIPA_SOURCE_*` | credentials for creator/partner APIs, referenced by name in a source's `credentials_env_var` |
 
-## API (Phase 1)
+## API
 
 | Method | Path | Who |
 |---|---|---|
@@ -91,6 +113,19 @@ commented list. The important ones now:
 | POST | `/api/v1/auth/change-password` | any user |
 | GET/POST | `/api/v1/users` | admin |
 | GET/PATCH | `/api/v1/users/{id}` | admin |
+| GET | `/api/v1/creators`, `/creators/{id}` | any user |
+| POST/PATCH | `/api/v1/creators`, `/creators/{id}` | editor, rights manager |
+| GET | `/api/v1/sources`, `/sources/{id}` | any user |
+| POST/PATCH | `/api/v1/sources`, `/sources/{id}` | editor |
+| GET | `/api/v1/source-videos`, `/source-videos/{id}` | any user |
+| POST | `/api/v1/source-videos` (manual registration) | editor |
+| GET | `/api/v1/licences`, `/licences/{id}` | any user |
+| POST/PATCH | `/api/v1/licences`, `/licences/{id}` | rights manager |
+| POST/GET | `/api/v1/licences/{id}/evidence` | rights manager |
+| POST | `/api/v1/licences/{id}/verify` · `/block` · `/reopen` · `/revoke` | rights manager |
+
+Admins can do everything. Licence status can only change through the action endpoints; new
+licences always start `PENDING`.
 
 Roles: `admin`, `rights_manager`, `editor`, `viewer`.
 

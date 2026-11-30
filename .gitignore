@@ -13,3 +13,6 @@ frontend/dist/
 storage/*
 !storage/.gitkeep
 *.log
+backend/*.db
+backend/*.db-*
+backend/storage/

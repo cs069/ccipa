@@ -61,6 +61,12 @@ def require_roles(*roles: UserRole) -> Callable[[User], User]:
 
 
 AdminUser = Annotated[User, Depends(require_roles(UserRole.ADMIN))]
+# Sources, manual video registration and (later) content production.
+EditorUser = Annotated[User, Depends(require_roles(UserRole.EDITOR))]
+# Creator records hold permission contacts, so both editors and rights managers maintain them.
+CreatorManager = Annotated[User, Depends(require_roles(UserRole.EDITOR, UserRole.RIGHTS_MANAGER))]
+# Licences and every rights decision.
+RightsManager = Annotated[User, Depends(require_roles(UserRole.RIGHTS_MANAGER))]
 
 
 def request_meta(request: Request) -> dict[str, str | None]:

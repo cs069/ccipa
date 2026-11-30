@@ -7,7 +7,6 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
-    DateTime,
     Float,
     ForeignKey,
     Index,
@@ -17,7 +16,6 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, CreatedAtMixin, IdMixin, TimestampMixin
@@ -30,6 +28,7 @@ from app.models.enums import (
     VideoFormat,
     db_enum,
 )
+from app.models.types import JSONType, TZDateTime
 
 
 class Content(IdMixin, TimestampMixin, Base):
@@ -52,12 +51,12 @@ class Content(IdMixin, TimestampMixin, Base):
     status_reason: Mapped[str | None] = mapped_column(Text)
     source_transcript_zh: Mapped[str | None] = mapped_column(Text)
     source_translation_en: Mapped[str | None] = mapped_column(Text)
-    key_facts: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    key_facts: Mapped[list[dict[str, Any]]] = mapped_column(JSONType, nullable=False, default=list)
     attribution_text: Mapped[str | None] = mapped_column(Text)
     narration_voice: Mapped[str | None] = mapped_column(String(64))
     narration_style: Mapped[str | None] = mapped_column(String(64))
     narration_speed: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
-    taken_down_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    taken_down_at: Mapped[datetime | None] = mapped_column(TZDateTime())
     takedown_reason: Mapped[str | None] = mapped_column(Text)
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
@@ -89,7 +88,7 @@ class Script(IdMixin, CreatedAtMixin, Base):
     body: Mapped[str] = mapped_column(Text, nullable=False)
     conclusion: Mapped[str] = mapped_column(Text, nullable=False)
     # Visual cues / scene plan used by the renderer.
-    scene_plan: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    scene_plan: Mapped[list[dict[str, Any]]] = mapped_column(JSONType, nullable=False, default=list)
     word_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     estimated_duration_seconds: Mapped[int | None] = mapped_column(Integer)
     # Similarity to the translated source narration (0-1); high values are rejected.
@@ -97,7 +96,7 @@ class Script(IdMixin, CreatedAtMixin, Base):
     model: Mapped[str | None] = mapped_column(String(100))
     prompt_version: Mapped[str | None] = mapped_column(String(32))
     reviewed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
-    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reviewed_at: Mapped[datetime | None] = mapped_column(TZDateTime())
 
     content: Mapped[Content] = relationship(back_populates="scripts")
 
@@ -109,6 +108,7 @@ class Script(IdMixin, CreatedAtMixin, Base):
             "format",
             unique=True,
             postgresql_where=text("status = 'approved'"),
+            sqlite_where=text("status = 'approved'"),
         ),
     )
 
@@ -129,7 +129,7 @@ class FactCheckResult(IdMixin, CreatedAtMixin, Base):
     confidence: Mapped[float] = mapped_column(Float, nullable=False)
     explanation: Mapped[str | None] = mapped_column(Text)
     # [{"title": ..., "url": ..., "publisher": ..., "kind": "primary|academic|institution"}]
-    references: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    references: Mapped[list[dict[str, Any]]] = mapped_column(JSONType, nullable=False, default=list)
     model: Mapped[str | None] = mapped_column(String(100))
     overridden_by_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
@@ -166,7 +166,7 @@ class MediaAsset(IdMixin, CreatedAtMixin, Base):
     height: Mapped[int | None] = mapped_column(Integer)
     origin: Mapped[str | None] = mapped_column(String(64))  # generated | licensed | source
     attribution_text: Mapped[str | None] = mapped_column(Text)
-    asset_metadata: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    asset_metadata: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False, default=dict)
 
     __table_args__ = (
         UniqueConstraint("storage_key"),
@@ -221,5 +221,6 @@ class Thumbnail(IdMixin, CreatedAtMixin, Base):
             "format",
             unique=True,
             postgresql_where=text("is_selected"),
+            sqlite_where=text("is_selected"),
         ),
     )
