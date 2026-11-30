@@ -5,7 +5,7 @@ produces original English adaptations (script, narration, subtitles, thumbnails,
 renders) and publishes them to a YouTube channel and a Facebook Page through official APIs.
 Rights compliance, factual accuracy and security take priority over the daily volume target.
 
-> **Status: Phase 8 of 10 complete.** Authentication and roles; creators, sources, licences;
+> **Status: Phase 9 of 10 complete.** Authentication and roles; creators, sources, licences;
 > daily discovery; the rights engine with complaints and takedowns; and content production
 > (transcription, translation, original scripts, fact-checking, human review, narration and
 > rendering) and YouTube / Facebook publishing are working and tested (live platform APIs
@@ -196,6 +196,12 @@ discovery, creators, sources, licences, rights checks, complaints, content revie
 publishing, channels, analytics and admin; see [`frontend/README.md`](frontend/README.md).
 Analytics are collected daily at 23:30 from the YouTube Analytics API and Facebook video
 insights (`POST /api/v1/analytics/collect` to run now); reports export to CSV.
+
+## Security
+
+See [`docs/SECURITY.md`](docs/SECURITY.md) for the threat model, controls and the
+operational checklist. CI (`.github/workflows/ci.yml`) runs lint, tests with coverage,
+migration checks, the dashboard build check and dependency audits on every pull request.
 
 ## Compliance principles
 

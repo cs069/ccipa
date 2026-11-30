@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.files import detect_media
 from app.discovery.http import SafeFetcher
 from app.models import MediaAsset, SourceVideo
 from app.models.enums import MediaAssetType
@@ -47,7 +48,12 @@ def media_url(video: SourceVideo) -> str | None:
 def store_media_file(
     db: Session, video: SourceVideo, path: str, origin: str, filename: str | None = None
 ) -> MediaAsset:
-    """Validate a local file with FFmpeg and store it as the video's source media."""
+    """Validate a local file (container signature, then FFmpeg) and store it as the video's
+    source media."""
+    with open(path, "rb") as fh:
+        kind = detect_media(fh.read(512))
+    if kind is None:
+        raise MediaError("Unsupported file: not a recognised audio/video container")
     try:
         info = ffmpeg.probe(path)
     except ffmpeg.FFmpegError as exc:
