@@ -18,7 +18,12 @@ broker = settings.celery_broker_url or settings.redis_url or "memory://"
 celery_app = Celery(
     "ccipa",
     broker=broker,
-    include=["app.tasks.discovery", "app.tasks.rights", "app.tasks.production"],
+    include=[
+        "app.tasks.discovery",
+        "app.tasks.rights",
+        "app.tasks.production",
+        "app.tasks.publishing",
+    ],
 )
 celery_app.conf.update(
     timezone=settings.timezone,
@@ -69,5 +74,14 @@ celery_app.conf.beat_schedule = {
     "render-videos-1100": {
         "task": "ccipa.media.render",
         "schedule": crontab(hour="11-21", minute="0,30"),
+    },
+    # Publication slots start at 13:00 (PUBLISH_SLOTS); due jobs are picked up within 5 min.
+    "publish-due-jobs-every-5-min": {
+        "task": "ccipa.publishing.run_due",
+        "schedule": crontab(minute="*/5"),
+    },
+    "recover-stuck-uploads-hourly": {
+        "task": "ccipa.publishing.recover_stuck",
+        "schedule": crontab(minute=40),
     },
 }

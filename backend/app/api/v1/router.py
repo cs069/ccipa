@@ -6,6 +6,7 @@ from app.api.v1 import (
     creators,
     discovery,
     licences,
+    publishing,
     rights,
     source_videos,
     sources,
@@ -22,3 +23,4 @@ api_router.include_router(licences.router)
 api_router.include_router(discovery.router)
 api_router.include_router(rights.router)
 api_router.include_router(content.router)
+api_router.include_router(publishing.router)

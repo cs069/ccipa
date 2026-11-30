@@ -139,9 +139,28 @@ class Settings(BaseSettings):
     # Global kill-switch: when False no job may be published publicly, whatever
     # the per-account configuration says. Uploads are forced to private.
     allow_public_publishing: bool = False
+    # "live" uses the real YouTube / Meta APIs (needs OAuth credentials). "sandbox" uses an
+    # offline stand-in that never contacts any platform: for local testing only.
+    publishing_mode: Literal["live", "sandbox"] = "live"
+    # Publication slots (local time, TIMEZONE). One upload per account per slot.
+    publish_slots: Annotated[list[str], NoDecode] = ["13:00", "15:00", "17:00", "19:00", "21:00"]
+    publish_max_attempts: int = Field(default=5, ge=1, le=20)
+    publish_chunk_bytes: int = Field(default=8 * 1024 * 1024, ge=256 * 1024)
+    public_base_url: str = "http://localhost:8000"  # used for OAuth redirect URIs
+
+    # --- YouTube (Google OAuth) ---------------------------------------------
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
+    youtube_category_id: str = "27"  # Education
+    youtube_declare_synthetic_media: bool = True  # AI narration disclosure
+
+    # --- Facebook Page (Meta OAuth) -----------------------------------------
+    meta_app_id: str | None = None
+    meta_app_secret: str | None = None
+    meta_graph_version: str = "v21.0"
     daily_source_selection_limit: int = Field(default=5, ge=0, le=5)
 
-    @field_validator("cors_origins", "trusted_hosts", mode="before")
+    @field_validator("cors_origins", "trusted_hosts", "publish_slots", mode="before")
     @classmethod
     def _split_csv(cls, v: object) -> object:
         if isinstance(v, str):
@@ -171,6 +190,8 @@ class Settings(BaseSettings):
                 raise ValueError("S3_BUCKET is required with STORAGE_BACKEND=s3")
             if self.tts_provider == "demo":
                 raise ValueError("TTS_PROVIDER=demo is for local testing only")
+            if self.publishing_mode == "sandbox":
+                raise ValueError("PUBLISHING_MODE=sandbox is for local testing only")
             if self.ai_provider == "demo":
                 raise ValueError("AI_PROVIDER=demo is for local testing only")
             if self.database_url.startswith("sqlite"):
@@ -178,6 +199,16 @@ class Settings(BaseSettings):
             if "*" in self.trusted_hosts:
                 raise ValueError("TRUSTED_HOSTS must list explicit hostnames in production")
         return self
+
+    @field_validator("publish_slots")
+    @classmethod
+    def _check_slots(cls, v: list[str]) -> list[str]:
+        import re as _re
+
+        for slot in v:
+            if not _re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", slot):
+                raise ValueError(f"invalid publish slot {slot!r}; use HH:MM")
+        return sorted(set(v))
 
     @property
     def is_production(self) -> bool:

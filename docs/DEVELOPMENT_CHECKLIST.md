@@ -94,15 +94,17 @@ Work resumes from the first unchecked item. Working code is never replaced by st
 - [x] Rights re-check before rendering; 11:00–21:00 render stage (every 30 min); re-render endpoint; asset preview/download
 - [x] Tests with small real FFmpeg renders
 
-## Phase 7 – YouTube and Facebook publishing
+## Phase 7 – YouTube and Facebook publishing ✅
 
-- [ ] OAuth connection flows (Google, Meta) storing encrypted tokens
-- [ ] YouTube resumable upload, Shorts/long, thumbnails, privacy
-- [ ] Meta Page video + Reels publishing, cover images
-- [ ] Job state machine, rights re-check, idempotency, transient vs permanent errors, backoff
-- [ ] Private/unlisted default; public only with global + account switches
-- [ ] Tests with mocked HTTP: publishing, duplicate prevention, failed upload recovery
-- [ ] Live verification with your credentials (requires your go-ahead)
+- [x] OAuth connection flows (Google, Meta) with signed short-lived state; tokens encrypted at rest and never returned by the API
+- [x] YouTube resumable upload (chunked, resumable after a crash), Shorts/long, thumbnails, captions, AI-narration disclosure, made-for-kids=false
+- [x] Meta Page video (resumable upload session) and Reels publishing, thumbnails, captions
+- [x] Job state machine; rights re-check per platform before every attempt (public needs WORLDWIDE); idempotency; transient vs permanent errors; exponential backoff; stuck-upload recovery
+- [x] Private default; public only with global + account switches, re-checked at upload time; demo content refused
+- [x] Publication slots (13:00–21:00 by default), one per account per slot; due jobs every 5 min
+- [x] Takedown clients registered for both platforms (make private / delete)
+- [x] Offline sandbox mode (PUBLISHING_MODE=sandbox) for testing the whole flow locally
+- [x] Tests with httpx MockTransport (no live calls). Live APIs not yet verified: test with private uploads on your own channel/Page first.
 
 ## Phase 8 – dashboard and analytics
 
