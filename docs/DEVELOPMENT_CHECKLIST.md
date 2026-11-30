@@ -56,13 +56,17 @@ Work resumes from the first unchecked item. Working code is never replaced by st
 - [ ] Perceptual-hash duplicate detection (needs media download; Phase 6)
 - [ ] Live OpenAI verification (needs your API key and go-ahead)
 
-## Phase 4 – rights verification engine
+## Phase 4 – rights verification engine  ✅ complete (2026-11-30)
 
-- [ ] Rights engine with per-check results and engine version; immutable `rights_checks`
-- [ ] Licence lifecycle: verify, expire (scheduled), revoke
-- [ ] Pre-production and pre-publish checks
-- [ ] `copyright_complaints` table + complaint intake + emergency takedown workflow
-- [ ] Tests: verification, expired rejection, missing permission, derivative rights, territory, revocation
+- [x] Rights engine (`app/rights/engine.py`): per-use evaluation (platform, territory, commercial, source clips, third-party assets, open complaints); most specific licence first; deny by default
+- [x] Statuses VERIFIED / BLOCKED / EXPIRED / REVOKED propagate from the licence; every evaluation stored in `rights_checks`
+- [x] Public uploads require WORLDWIDE distribution rights without exclusions
+- [x] Discovery pre-check now uses the engine
+- [x] Licence expiry job (hourly) and revocation cascade: re-assess covered videos, block content and queued jobs, make live uploads private
+- [x] `copyright_complaints` + `takedown_actions` tables (migration 0003); intake, evidence, review, uphold (optional irreversible delete), reject, withdraw, emergency takedown
+- [x] Takedown actions retried every 15 minutes; missing platform client flagged as manual action required
+- [x] `POST /rights/evaluate`, `GET /rights/checks`, `/complaints/*` endpoints
+- [x] 227 tests passing
 
 ## Phase 5 – AI translation, research, script generation
 

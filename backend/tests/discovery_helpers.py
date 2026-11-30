@@ -120,6 +120,7 @@ def add_licence(db: Session, creator: Creator, **overrides) -> Licence:
         status=RightsStatus.VERIFIED,
         valid_from=now - timedelta(days=10),
         expires_at=now + timedelta(days=365),
+        allow_commercial_use=True,
         allow_translation=True,
         allow_editing=True,
         allow_derivative_works=True,

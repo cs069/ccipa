@@ -65,6 +65,10 @@ class Settings(BaseSettings):
     local_storage_root: str = "./storage"
     max_evidence_upload_bytes: int = Field(default=10 * 1024 * 1024, ge=1024)
 
+    # --- Rights (Phase 4) -------------------------------------------------------
+    # Monetised channels count as commercial use, so licences must allow it.
+    channels_monetised: bool = True
+
     # --- Discovery (Phase 3) -------------------------------------------------
     feed_fetch_timeout_seconds: float = Field(default=15.0, gt=0, le=120)
     feed_max_bytes: int = Field(default=5 * 1024 * 1024, ge=1024)

@@ -15,7 +15,7 @@ from app.core.config import get_settings
 settings = get_settings()
 broker = settings.celery_broker_url or settings.redis_url or "memory://"
 
-celery_app = Celery("ccipa", broker=broker, include=["app.tasks.discovery"])
+celery_app = Celery("ccipa", broker=broker, include=["app.tasks.discovery", "app.tasks.rights"])
 celery_app.conf.update(
     timezone=settings.timezone,
     enable_utc=True,
@@ -40,6 +40,14 @@ celery_app.conf.beat_schedule = {
     "analyse-new-videos-0700": {
         "task": "ccipa.discovery.analyse",
         "schedule": crontab(hour=7, minute=0),
+    },
+    "expire-licences-hourly": {
+        "task": "ccipa.rights.expire_licences",
+        "schedule": crontab(minute=5),
+    },
+    "retry-takedowns-every-15-min": {
+        "task": "ccipa.rights.retry_takedowns",
+        "schedule": crontab(minute="*/15"),
     },
     "rights-precheck-and-select-0800": {
         "task": "ccipa.discovery.rights_and_select",

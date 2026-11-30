@@ -8,6 +8,7 @@ from sqlalchemy import (
     CheckConstraint,
     ForeignKey,
     Index,
+    Integer,
     String,
     Text,
     func,
@@ -15,7 +16,15 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, IdMixin, TimestampMixin
-from app.models.enums import Platform, RightsCheckContext, RightsStatus, db_enum
+from app.models.enums import (
+    ComplaintStatus,
+    Platform,
+    RightsCheckContext,
+    RightsStatus,
+    TakedownActionStatus,
+    TakedownActionType,
+    db_enum,
+)
 from app.models.types import JSONType, TZDateTime
 
 if TYPE_CHECKING:
@@ -121,3 +130,67 @@ class RightsCheck(IdMixin, Base):
         Index("ix_rights_checks_video_checked", "source_video_id", "checked_at"),
         Index("ix_rights_checks_job", "publishing_job_id"),
     )
+
+
+class CopyrightComplaint(IdMixin, TimestampMixin, Base):
+    """A copyright complaint or takedown request, from a rights holder or a platform."""
+
+    __tablename__ = "copyright_complaints"
+
+    source_video_id: Mapped[int | None] = mapped_column(
+        ForeignKey("source_videos.id", ondelete="SET NULL"), index=True
+    )
+    content_id: Mapped[int | None] = mapped_column(
+        ForeignKey("content.id", ondelete="SET NULL"), index=True
+    )
+    status: Mapped[ComplaintStatus] = mapped_column(
+        db_enum(ComplaintStatus, "complaint_status"), nullable=False, default=ComplaintStatus.OPEN
+    )
+    emergency: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    complainant_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    complainant_email: Mapped[str | None] = mapped_column(String(320))
+    complainant_organisation: Mapped[str | None] = mapped_column(String(200))
+    received_via: Mapped[str] = mapped_column(
+        String(32), nullable=False
+    )  # email|platform|form|other
+    platform_reference: Mapped[str | None] = mapped_column(String(200))
+    claim_details: Mapped[str] = mapped_column(Text, nullable=False)
+    evidence_storage_key: Mapped[str | None] = mapped_column(String(1024))
+    evidence_sha256: Mapped[str | None] = mapped_column(String(64))
+    received_at: Mapped[datetime] = mapped_column(TZDateTime(), nullable=False)
+    resolved_at: Mapped[datetime | None] = mapped_column(TZDateTime())
+    resolution_notes: Mapped[str | None] = mapped_column(Text)
+    handled_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+    __table_args__ = (
+        CheckConstraint("source_video_id IS NOT NULL OR content_id IS NOT NULL", name="has_target"),
+        Index("ix_copyright_complaints_status", "status"),
+    )
+
+
+class TakedownAction(IdMixin, TimestampMixin, Base):
+    """One platform-side action taken because of a complaint, licence revocation or expiry."""
+
+    __tablename__ = "takedown_actions"
+
+    complaint_id: Mapped[int | None] = mapped_column(
+        ForeignKey("copyright_complaints.id", ondelete="SET NULL"), index=True
+    )
+    licence_id: Mapped[int | None] = mapped_column(ForeignKey("licences.id", ondelete="SET NULL"))
+    publishing_job_id: Mapped[int] = mapped_column(
+        ForeignKey("publishing_jobs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    action: Mapped[TakedownActionType] = mapped_column(
+        db_enum(TakedownActionType, "takedown_action_type"), nullable=False
+    )
+    status: Mapped[TakedownActionStatus] = mapped_column(
+        db_enum(TakedownActionStatus, "takedown_action_status"),
+        nullable=False,
+        default=TakedownActionStatus.PENDING,
+    )
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    error: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    executed_at: Mapped[datetime | None] = mapped_column(TZDateTime())
+    requested_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
