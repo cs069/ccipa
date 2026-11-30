@@ -5,11 +5,11 @@ produces original English adaptations (script, narration, subtitles, thumbnails,
 renders) and publishes them to a YouTube channel and a Facebook Page through official APIs.
 Rights compliance, factual accuracy and security take priority over the daily volume target.
 
-> **Status: Phase 3 of 10 complete.** Authentication and roles; creator, source, licence and
-> manual video management; and the daily discovery pipeline (scan, translate/score, rights
-> pre-check, select ≤ 5) are working and tested. See
-> [`docs/DEVELOPMENT_CHECKLIST.md`](docs/DEVELOPMENT_CHECKLIST.md) for what's next, and
-> [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the design.
+> **Status: Phase 5 of 10 complete.** Authentication and roles; creators, sources, licences;
+> daily discovery; the rights engine with complaints and takedowns; and content production
+> (transcription, translation, original scripts, fact-checking, human review) are working and
+> tested. See [`docs/DEVELOPMENT_CHECKLIST.md`](docs/DEVELOPMENT_CHECKLIST.md) and
+> [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Repository layout
 
@@ -150,6 +150,20 @@ Roles: `admin`, `rights_manager`, `editor`, `viewer`.
   tested against the live API**.
 * The fetcher only uses each source's normal, authorised endpoint: it never logs in, solves
   CAPTCHAs or retries around a 401/403/429. Hosts resolving to private addresses are refused.
+
+## Content production (Phase 5)
+
+| Time (Asia/Kolkata) | Stage | What it does |
+|---|---|---|
+| 09:00 | prepare | For each SELECTED video: pre-production rights check, licensed source media (partner media URL or manual upload), transcription, translation, key facts, then an original SHORT (~50 s) and LONG (~6 min) script |
+| 10:00 | fact-check | Extracts every claim, researches it with references, verifies the reference URLs itself, regenerates once avoiding failed claims, then sends scripts to human review (or FACT_CHECK_FAILED) |
+
+* Review endpoints: `GET /api/v1/content/{id}`, `POST /api/v1/scripts/{id}/approve|reject`,
+  `PATCH /api/v1/scripts/{id}` (saves a new version that is fact-checked again).
+* Upload licensed source media: `POST /api/v1/source-videos/{id}/media`.
+* Run a stage now: `POST /api/v1/production/run/{prepare|fact_check}` (admin).
+* `AI_PROVIDER=demo` runs everything offline with placeholder text marked DEMO, for trying the
+  flow locally; demo content can never be published.
 
 ## Compliance principles
 

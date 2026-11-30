@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
 import uuid
 
@@ -64,6 +65,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         return response
 
 
+_MEDIA_UPLOAD = re.compile(r"/source-videos/\d+/media$")
+
+
 class BodySizeLimitMiddleware(BaseHTTPMiddleware):
     def __init__(self, app: ASGIApp, max_bytes: int) -> None:
         super().__init__(app)
@@ -71,9 +75,13 @@ class BodySizeLimitMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         length = request.headers.get("content-length")
+        limit = self.max_bytes
+        if _MEDIA_UPLOAD.search(request.url.path):
+            # Licensed source media uploads: streamed to disk by the endpoint with its own cap.
+            limit = get_settings().media_max_bytes + 1024 * 1024
         if length is not None:
             try:
-                too_big = int(length) > self.max_bytes
+                too_big = int(length) > limit
             except ValueError:
                 return _error(400, "bad_request", "Invalid Content-Length header")
             if too_big:

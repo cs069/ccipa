@@ -14,6 +14,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -59,6 +60,11 @@ class Content(IdMixin, TimestampMixin, Base):
     taken_down_at: Mapped[datetime | None] = mapped_column(TZDateTime())
     takedown_reason: Mapped[str | None] = mapped_column(Text)
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    # Produced by the offline demo AI: never publishable.
+    is_demo: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    ai_provider: Mapped[str | None] = mapped_column(String(32))
 
     scripts: Mapped[list[Script]] = relationship(back_populates="content")
 
@@ -89,6 +95,11 @@ class Script(IdMixin, CreatedAtMixin, Base):
     conclusion: Mapped[str] = mapped_column(Text, nullable=False)
     # Visual cues / scene plan used by the renderer.
     scene_plan: Mapped[list[dict[str, Any]]] = mapped_column(JSONType, nullable=False, default=list)
+    description: Mapped[str | None] = mapped_column(Text)
+    tags: Mapped[list[str]] = mapped_column(
+        JSONType, nullable=False, default=list, server_default=text("'[]'")
+    )
+    review_notes: Mapped[str | None] = mapped_column(Text)
     word_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     estimated_duration_seconds: Mapped[int | None] = mapped_column(Integer)
     # Similarity to the translated source narration (0-1); high values are rejected.

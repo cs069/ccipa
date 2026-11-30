@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.api.v1 import (
     auth,
+    content,
     creators,
     discovery,
     licences,
@@ -20,3 +21,4 @@ api_router.include_router(source_videos.router)
 api_router.include_router(licences.router)
 api_router.include_router(discovery.router)
 api_router.include_router(rights.router)
+api_router.include_router(content.router)
