@@ -62,7 +62,9 @@ def _admin_token() -> str:
 
 def already_seeded() -> bool:
     with session_scope() as db:
-        return db.scalars(select(Creator.id).where(Creator.name == DEMO_CREATOR)).first() is not None
+        return (
+            db.scalars(select(Creator.id).where(Creator.name == DEMO_CREATOR)).first() is not None
+        )
 
 
 def seed(log: Callable[[str], None] = print) -> dict[str, Any]:
